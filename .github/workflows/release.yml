@@ -1,0 +1,178 @@
+name: Release
+
+# Push a tag such as v0.8.6 to build the packages and publish a GitHub release:
+#   git tag v0.8.6 && git push origin v0.8.6
+# The tag must match the version in pyproject.toml. "Run workflow" (manual) builds
+# the packages as artifacts without publishing a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tests and version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version
+        id: version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match pyproject.toml version $version" >&2
+            exit 1
+          fi
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+      - name: Run the unit tests
+        run: PYTHONPATH=. /usr/bin/python3 -m unittest
+
+  source:
+    name: Source tarball
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: git archive
+        run: |
+          v="${{ needs.check.outputs.version }}"
+          mkdir dist
+          git archive --format=tar.gz --prefix="wt-myhangar-$v/" -o "dist/wt-myhangar-$v.tar.gz" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: dist/*.tar.gz
+
+  deb:
+    name: Debian / Ubuntu package
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the .deb
+        run: packaging/build-deb.sh "${{ needs.check.outputs.version }}"
+      - name: Check the package
+        run: |
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb | grep -q usr/bin/wt-myhangar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+
+  rpm:
+    name: Fedora / openSUSE-style RPM
+    needs: [check, source]
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+          path: dist
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+      - name: Build the .rpm
+        run: |
+          dnf install -y rpm-build make
+          v="${{ needs.check.outputs.version }}"
+          mkdir -p ~/rpmbuild/SOURCES
+          cp "dist/wt-myhangar-$v.tar.gz" ~/rpmbuild/SOURCES/
+          rpmbuild -ba --define "ver $v" repo/packaging/wt-myhangar.spec
+          mkdir out
+          cp ~/rpmbuild/RPMS/noarch/*.rpm ~/rpmbuild/SRPMS/*.src.rpm out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: out/*.rpm
+
+  arch:
+    name: Arch Linux package
+    needs: [check, source]
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+          path: dist
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+      - name: Build the package
+        run: |
+          pacman -Syu --noconfirm base-devel
+          useradd -m builder
+          v="${{ needs.check.outputs.version }}"
+          mkdir /home/builder/pkg
+          cp "dist/wt-myhangar-$v.tar.gz" /home/builder/pkg/
+          sed "s/^pkgver=.*/pkgver=$v/" repo/packaging/PKGBUILD > /home/builder/pkg/PKGBUILD
+          chown -R builder /home/builder/pkg
+          cd /home/builder/pkg
+          su builder -c "makepkg --nodeps --noconfirm"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp ./*.pkg.tar.zst "$GITHUB_WORKSPACE/out/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: out/*.pkg.tar.zst
+
+  nix:
+    name: Nix build check
+    needs: check
+    runs-on: ubuntu-24.04
+    # NixOS users build from the flake, so no file is attached to the release.
+    # This job reports a broken flake without blocking the other packages.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: experimental-features = nix-command flakes
+      - run: nix build .#default --print-build-logs
+      - run: test -f result/share/applications/io.github.wt_myhangar.MyHangar.desktop
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [check, source, deb, rpm, arch]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${{ needs.check.outputs.version }}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "See CHANGELOG.md." > notes.md; fi
+          {
+            echo
+            echo "### Install"
+            echo "- Debian / Ubuntu 24.04+: \`sudo apt install ./wt-myhangar_${v}_all.deb\`"
+            echo "- Fedora: \`sudo dnf install ./wt-myhangar-${v}-1.*.noarch.rpm\`"
+            echo "- Arch: \`sudo pacman -U wt-myhangar-${v}-1-any.pkg.tar.zst\`"
+            echo "- NixOS / Nix: \`nix run github:${GITHUB_REPOSITORY}/v${v}\`"
+          } >> notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: notes.md
+          files: |
+            artifacts/*.deb
+            artifacts/*.rpm
+            artifacts/*.pkg.tar.zst
+            artifacts/*.tar.gz

@@ -5,6 +5,19 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [0.8.6] - 2026-12-17
+
+### Added
+- GitHub Actions workflow `Release`: on a `v*` tag it runs the tests, builds a
+  Debian/Ubuntu `.deb`, a Fedora `.rpm`, an Arch Linux package and checks the Nix
+  flake, then publishes a GitHub release with notes taken from this file.
+- Packaging files: `packaging/build-deb.sh`, `wt-myhangar.spec`, `PKGBUILD`,
+  `package.nix` and `flake.nix`.
+- `make COMPILE=no` skips byte-compiled files (used by the packages).
+
+### Removed
+- The README note about contacting the data authors before publishing.
+
 ## [0.8.5] - 2026-12-17
 
 ### Fixed

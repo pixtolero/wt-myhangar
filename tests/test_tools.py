@@ -200,3 +200,22 @@ class VehicleStatsTest(unittest.TestCase):
         now = 1000 + 11 * 86400
         self.assertEqual(len(career.in_period(battles, 7, now)), 1)
         self.assertEqual(len(career.in_period(battles, None, now)), 2)
+
+
+class PackagingTest(unittest.TestCase):
+    def test_versions_agree(self):
+        """pyproject, paquets et flake doivent annoncer la même version."""
+        import re
+        from pathlib import Path
+        from wt_myhangar import __version__
+        root = Path(__file__).resolve().parent.parent
+        expected = {
+            "pyproject.toml": r'^version = "(.*)"',
+            "packaging/package.nix": r'version = "(.*)";',
+            "packaging/PKGBUILD": r"^pkgver=(.*)",
+            "packaging/wt-myhangar.spec": r"global ver (.*)",
+        }
+        for name, pattern in expected.items():
+            found = re.search(pattern, (root / name).read_text(), re.M).group(1)
+            self.assertEqual(found, __version__, name)
+        self.assertIn(f"## [{__version__}]", (root / "CHANGELOG.md").read_text())

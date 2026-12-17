@@ -17,6 +17,8 @@ LIBDIR   = $(DATADIR)/$(NAME)
 ICONDIR  = $(DATADIR)/icons/hicolor
 ICONSRC  = wt_myhangar/assets/icons/hicolor
 PYTHON  ?= python3
+# COMPILE=no skips the .pyc files (used by distribution packages)
+COMPILE ?= yes
 
 .PHONY: all help install uninstall test clean
 
@@ -40,7 +42,9 @@ install:
 	install -m 644 $(ICONSRC)/symbolic/apps/$(APP_ID)-symbolic.svg $(ICONDIR)/symbolic/apps/
 	install -m 644 LICENSE $(DATADIR)/licenses/$(NAME)/LICENSE
 	install -m 644 wt_myhangar/assets/WTACRP-LICENSE.txt $(DATADIR)/licenses/$(NAME)/WTACRP-LICENSE.txt
-	-$(PYTHON) -m compileall -q $(LIBDIR) 2>/dev/null
+ifeq ($(COMPILE),yes)
+	-$(PYTHON) -m compileall -q -d $(PREFIX)/share/$(NAME) $(LIBDIR) 2>/dev/null
+endif
 ifeq ($(DESTDIR),)
 	-gtk4-update-icon-cache -q -t -f $(ICONDIR) 2>/dev/null || gtk-update-icon-cache -q -t -f $(ICONDIR) 2>/dev/null
 	-update-desktop-database -q $(DATADIR)/applications 2>/dev/null

@@ -1,0 +1,20 @@
+# Maintainer: pixtolero <pixtolero@users.noreply.github.com>
+pkgname=wt-myhangar
+pkgver=0.8.6
+pkgrel=1
+pkgdesc="Unofficial War Thunder companion (GTK 4 / libadwaita)"
+arch=('any')
+url="https://github.com/pixtolero/wt-myhangar"
+license=('MIT')
+depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita' 'librsvg')
+makedepends=('make')
+# The release workflow builds this file next to a tarball made with `git archive`.
+# For a manual build, replace the source with:
+#   "$pkgname-$pkgver.tar.gz::https://github.com/pixtolero/wt-myhangar/archive/refs/tags/v$pkgver.tar.gz"
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr COMPILE=no install
+}

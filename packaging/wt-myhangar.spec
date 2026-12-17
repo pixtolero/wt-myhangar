@@ -1,0 +1,44 @@
+%{!?ver:%global ver 0.8.6
+%global debug_package %{nil}
+
+Name:           wt-myhangar
+Version:        %{ver}
+Release:        1%{?dist}
+Summary:        Unofficial War Thunder companion
+License:        MIT
+URL:            https://github.com/pixtolero/wt-myhangar
+Source0:        %{name}-%{version}.tar.gz
+BuildArch:      noarch
+BuildRequires:  make
+Requires:       python3 >= 3.10
+Requires:       python3-gobject
+Requires:       gtk4 >= 4.12
+Requires:       libadwaita >= 1.4
+Requires:       librsvg2
+
+%description
+My Hangar helps with research grinds, lineups, matchmaking statistics from
+your replays, vehicle comparison, update predictions and more. It is built
+with GTK 4 and libadwaita and is not affiliated with Gaijin Entertainment.
+
+%prep
+%autosetup
+
+%build
+
+%install
+make install DESTDIR=%{buildroot} PREFIX=%{_prefix} COMPILE=no
+
+%files
+%license LICENSE
+%doc README.md CHANGELOG.md
+%{_bindir}/wt-myhangar
+%{_datadir}/wt-myhangar
+%{_datadir}/applications/io.github.wt_myhangar.MyHangar.desktop
+%{_datadir}/icons/hicolor/scalable/apps/io.github.wt_myhangar.MyHangar.svg
+%{_datadir}/icons/hicolor/symbolic/apps/io.github.wt_myhangar.MyHangar-symbolic.svg
+%{_datadir}/licenses/%{name}
+
+%changelog
+* Thu Dec 17 2026 pixtolero <pixtolero@users.noreply.github.com> - 0.8.6-1
+- Packaged for release (see CHANGELOG.md)

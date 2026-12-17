@@ -13,6 +13,22 @@ Requirements: Python 3.10+, GTK 4.12+, libadwaita 1.4+ and PyGObject.
 | Ubuntu 24.04+ / Debian 13+ | `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 librsvg2-common` |
 | Arch | `sudo pacman -S python-gobject python-cairo gtk4 libadwaita` |
 
+### Packages (releases)
+
+Each [release](https://github.com/pixtolero/wt-myhangar/releases) provides
+ready-made packages:
+
+| System | Install |
+|---|---|
+| Debian 13+ / Ubuntu 24.04+ | `sudo apt install ./wt-myhangar_<version>_all.deb` |
+| Fedora | `sudo dnf install ./wt-myhangar-<version>-1.*.noarch.rpm` |
+| Arch Linux | `sudo pacman -U wt-myhangar-<version>-1-any.pkg.tar.zst` (or build `packaging/PKGBUILD`) |
+| NixOS / Nix | `nix run github:pixtolero/wt-myhangar` (flake), or add `packaging/package.nix` to your configuration |
+
+Maintainers: push a tag (`git tag v0.8.6 && git push origin v0.8.6`) and the
+`Release` workflow tests, builds the packages and publishes the release. The tag
+must match the version in `pyproject.toml`.
+
 ### System-wide (all users)
 
 ```sh
@@ -120,14 +136,7 @@ No code from these projects is copied. Data from WT META Center, wt-data-project
 and the datamine is read at run time; the spreadsheet data is copied into
 `assets/updates.json`.
 
-**A courtesy note.** Every source above is credited and linked, and the licences
-of the projects we read from do not require permission for this use. Still, as a
-courtesy, we recommend letting the authors of WT META Center, wt-data-project
-and the gszabi99 spreadsheet know that My Hangar uses their data before you
-publish it. The spreadsheet has no stated licence, so it is the one worth asking
-about; if its author prefers that the data is not bundled, remove
-`assets/updates.json` and the Predictions tab will fall back to the datamine
-version history. Thank you to all of them for sharing their work.
+Thank you to all of these projects and their authors for sharing their work.
 
 ## See also
 
