@@ -26,7 +26,8 @@ ready-made packages:
 | Flatpak | `flatpak install --user ./wt-myhangar-<version>.flatpak` (GNOME 49 runtime; Flathub is used for the runtime) |
 | NixOS / Nix | `nix run github:pixtolero/wt-myhangar` (flake), or add `packaging/package.nix` to your configuration |
 
-Maintainers: push a tag (`git tag v0.8.6 && git push origin v0.8.6`) and the
+Maintainers: in GitHub, **Actions → Release → Run workflow** with *publish* ticked,
+or push a tag (`git tag v0.8.6 && git push origin v0.8.6`) and the
 `Release` workflow tests, builds the packages and publishes the release. The tag
 must match the version in `pyproject.toml`.
 
