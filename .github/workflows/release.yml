@@ -3,7 +3,9 @@ name: Release
 # Push a tag such as v0.8.6 to build the packages and publish a GitHub release:
 #   git tag v0.8.6 && git push origin v0.8.6
 # The tag must match the version in pyproject.toml. "Run workflow" (manual) builds
-# the packages as artifacts without publishing a release.
+# the packages as artifacts without publishing a release. The deb package is
+# required; the other packagers are best effort, so one failure does not block
+# the release (check the job annotations).
 on:
   push:
     tags: ["v*"]
@@ -70,6 +72,7 @@ jobs:
           path: dist/*.deb
 
   rpm:
+    continue-on-error: true
     name: Fedora / openSUSE-style RPM
     needs: [check, source]
     runs-on: ubuntu-24.04
@@ -97,6 +100,7 @@ jobs:
           path: out/*.rpm
 
   arch:
+    continue-on-error: true
     name: Arch Linux package
     needs: [check, source]
     runs-on: ubuntu-24.04
@@ -127,6 +131,32 @@ jobs:
           name: arch
           path: out/*.pkg.tar.zst
 
+  flatpak:
+    name: Flatpak bundle
+    needs: check
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install flatpak-builder and the GNOME runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build
+        run: |
+          flatpak-builder --user --force-clean --install-deps-from=flathub \
+            --repo=repo build packaging/io.github.wt_myhangar.MyHangar.yml
+      - name: Create the bundle
+        run: |
+          mkdir out
+          flatpak build-bundle repo "out/wt-myhangar-${{ needs.check.outputs.version }}.flatpak" \
+            io.github.wt_myhangar.MyHangar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: out/*.flatpak
+
   nix:
     name: Nix build check
     needs: check
@@ -145,7 +175,7 @@ jobs:
   release:
     name: Publish the release
     if: github.ref_type == 'tag'
-    needs: [check, source, deb, rpm, arch]
+    needs: [check, source, deb, rpm, arch, flatpak]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -166,6 +196,7 @@ jobs:
             echo "- Debian / Ubuntu 24.04+: \`sudo apt install ./wt-myhangar_${v}_all.deb\`"
             echo "- Fedora: \`sudo dnf install ./wt-myhangar-${v}-1.*.noarch.rpm\`"
             echo "- Arch: \`sudo pacman -U wt-myhangar-${v}-1-any.pkg.tar.zst\`"
+            echo "- Flatpak: \`flatpak install --user ./wt-myhangar-${v}.flatpak\`"
             echo "- NixOS / Nix: \`nix run github:${GITHUB_REPOSITORY}/v${v}\`"
           } >> notes.md
       - uses: softprops/action-gh-release@v2
@@ -175,4 +206,5 @@ jobs:
             artifacts/*.deb
             artifacts/*.rpm
             artifacts/*.pkg.tar.zst
+            artifacts/*.flatpak
             artifacts/*.tar.gz

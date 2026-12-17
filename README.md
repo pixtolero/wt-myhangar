@@ -23,6 +23,7 @@ ready-made packages:
 | Debian 13+ / Ubuntu 24.04+ | `sudo apt install ./wt-myhangar_<version>_all.deb` |
 | Fedora | `sudo dnf install ./wt-myhangar-<version>-1.*.noarch.rpm` |
 | Arch Linux | `sudo pacman -U wt-myhangar-<version>-1-any.pkg.tar.zst` (or build `packaging/PKGBUILD`) |
+| Flatpak | `flatpak install --user ./wt-myhangar-<version>.flatpak` (GNOME 49 runtime; Flathub is used for the runtime) |
 | NixOS / Nix | `nix run github:pixtolero/wt-myhangar` (flake), or add `packaging/package.nix` to your configuration |
 
 Maintainers: push a tag (`git tag v0.8.6 && git push origin v0.8.6`) and the

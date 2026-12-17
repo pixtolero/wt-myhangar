@@ -9,10 +9,10 @@ All notable changes to My Hangar are listed here. The format follows
 
 ### Added
 - GitHub Actions workflow `Release`: on a `v*` tag it runs the tests, builds a
-  Debian/Ubuntu `.deb`, a Fedora `.rpm`, an Arch Linux package and checks the Nix
-  flake, then publishes a GitHub release with notes taken from this file.
+  Debian/Ubuntu `.deb`, a Fedora `.rpm`, an Arch Linux package and a Flatpak
+  bundle, checks the Nix flake, then publishes a GitHub release with notes taken from this file.
 - Packaging files: `packaging/build-deb.sh`, `wt-myhangar.spec`, `PKGBUILD`,
-  `package.nix` and `flake.nix`.
+  `package.nix`, the Flatpak manifest and `flake.nix`.
 - `make COMPILE=no` skips byte-compiled files (used by the packages).
 
 ### Removed
