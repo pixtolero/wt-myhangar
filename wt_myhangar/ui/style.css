@@ -1,0 +1,27 @@
+.tile { padding: 14px; }
+.special { font-style: italic; opacity: 0.75; }
+.on-path { box-shadow: inset 0 0 0 2px @accent_color; }
+.target { background: @accent_bg_color; color: @accent_fg_color; }
+.tree-cell { padding: 4px; }
+.heat { min-width: 30px; min-height: 36px; padding: 4px; color: white; font-size: 1.15em; }
+.heat-0 { background: #a51d2d; }
+.heat-1 { background: #c64600; }
+.heat-2 { background: #b35c00; }
+.heat-3 { background: #986a00; }
+.heat-4 { background: #7a7500; }
+.heat-5 { background: #5b7d0c; }
+.heat-6 { background: #2f8020; }
+.heat-7 { background: #176b36; }
+.heat.chosen { box-shadow: 0 0 0 3px @accent_color; }
+.mm-0 { color: @success_color; }
+.mm-1 { color: @warning_color; }
+.mm-2 { color: mix(@warning_color, @error_color, 0.55); }
+.mm-3 { color: @error_color; }
+levelbar.mm-0 block.filled { background: @success_color; }
+levelbar.mm-1 block.filled { background: @warning_color; }
+levelbar.mm-2 block.filled { background: mix(@warning_color, @error_color, 0.55); }
+levelbar.mm-3 block.filled { background: @error_color; }
+progressbar.compact trough { min-width: 70px; }
+progressbar.compact { min-width: 70px; }
+.news-badge { background: @accent_bg_color; color: @accent_fg_color; border-radius: 99px;
+  padding: 0 7px; font-size: small; font-weight: bold; }

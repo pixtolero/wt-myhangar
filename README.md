@@ -1,0 +1,141 @@
+# My Hangar (`wt-myhangar`)
+
+An **unofficial** War Thunder companion built with GTK 4 / libadwaita (Python).
+Not affiliated with Gaijin Entertainment. Licensed under the [MIT License](LICENSE).
+
+## Installation
+
+Requirements: Python 3.10+, GTK 4.12+, libadwaita 1.4+ and PyGObject.
+
+| Distribution | Packages |
+|---|---|
+| Fedora | `sudo dnf install python3-gobject gtk4 libadwaita` |
+| Ubuntu 24.04+ / Debian 13+ | `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 librsvg2-common` |
+| Arch | `sudo pacman -S python-gobject python-cairo gtk4 libadwaita` |
+
+### System-wide (all users)
+
+```sh
+sudo make install                 # installs under /usr/local
+sudo make PREFIX=/usr install     # or under /usr
+sudo make uninstall               # remove it again (use the same PREFIX)
+```
+
+This installs the `wt-myhangar` command, the `.desktop` entry
+(`io.github.wt_myhangar.MyHangar.desktop`), the icons and the licences.
+Packagers can stage the files with `make DESTDIR=/tmp/pkg PREFIX=/usr install`.
+
+### Single user, or straight from the sources
+
+```sh
+./run.sh        # run without installing
+./install.sh    # add it to your own application menu (~/.local/share)
+make test       # run the unit tests
+```
+
+On first launch about 40 MB of game data is downloaded. After that the app uses
+its cache (`~/.cache/wt-myhangar`) and keeps working offline for anything
+already loaded. Your garage and trackers are stored in
+`~/.local/share/wt-myhangar/state.json`.
+
+## Tabs
+
+| Tab | What it does |
+|---|---|
+| Grind | Cheapest RP path to a vehicle, rank prerequisites included; battles, hours, end date; clickable tree to enter your garage |
+| My garage | Import the vehicles you played from your replays, remove them |
+| Matchmaking | BR delta (top of the match − your lineup) from your replays, with statistics |
+| Roster | Suggests lineups (nation, branch, top BR, slots) from your owned vehicles; save and manage lineups |
+| Statistics | K/D and win rate by mode, branch, nation and vehicle (with a period filter and a "most losses" ranking), with charts over time, computed from your replays (there is no official profile: Gaijin has no public API) |
+| Comparator | Two vehicles side by side (tanks, aircraft, helicopters, ships): speed, mass, base armour, rate of fire, plus a penetration calculator (game tables, HEAT, DeMarre, Lanz-Odermatt) — an estimate without ricochet or composite armour |
+| Squad finder | Writes an announcement (nation, BR, mode, time, language) to paste into Discord or the in-game chat |
+| Planner | Event and battle pass tracking: points per day, ahead or behind schedule |
+| Farming | Ranking by RP/h or net SL/h |
+| Squadron vehicles | Progress and expected unlock date from your activity |
+| Meta Rating | Score out of 100 against vehicles within BR ± 1.0 |
+| BR HeatMap | Nation strength by BR bracket |
+| Bombing Calculator | Bombs per base and loadouts per aircraft |
+| Predictions | Release windows for the 5 major updates per year, official news |
+
+The Arcade / Realistic / Simulator selector at the top applies to the calculations.
+
+## Backup
+
+Main menu → **Export my data…** saves your garage, lineups, trackers and
+calculation settings in one JSON file; **Import my data…** loads it back on
+another computer (with an **Undo** button). Language, accent colour and
+notification settings stay local to each machine.
+
+## Importing replays
+
+**My garage → Choose…**, then pick the game's `Replays` folder (common Steam
+locations are detected automatically). Only replays recorded by the game are
+read; vehicle test drives are ignored. The reader is adapted from
+[WTACRP](https://github.com/ShioUmiusi/WTACRP) (MIT, see
+`wt_myhangar/assets/WTACRP-LICENSE.txt`).
+
+## Language
+
+The app is in English by default. Main menu → **Preferences** lets you choose
+French, Italian, German, Spanish or Russian. Translations live in
+`wt_myhangar/assets/i18n/`.
+
+## Thumbnails and display
+
+Thumbnails come from the War Thunder Vehicles API. They load gradually the first
+time (the API limits the request rate), then stay cached. The tree is under
+**Grind → Tree and garage**; Shift + scroll wheel scrolls horizontally.
+
+The launchers use GTK's OpenGL renderer. To try Vulkan:
+`GSK_RENDERER=vulkan wt-myhangar`.
+
+If the app hangs or crashes, the terminal shows the offending line (`Timeout`
+or `Fatal Python error`).
+
+## Reading the results
+
+- **Grind time**: an estimate. RP per battle are community averages; enter your
+  own for a better result. It assumes you play your highest-rank vehicle.
+- **Meta Rating**: this project's own formula (win rate and frags per spawn,
+  weighted by role). It does not give the same scores as WT META Center.
+- **Predictions**: an extrapolation of past dates (gszabi99's spreadsheet), not
+  an announcement. News comes from warthunder.com and is kept in our own JSON;
+  `python3 tools/update_news.py` adds new items to the bundled file (untested
+  against the live site). `tools/import_updates.py` regenerates `updates.json`
+  from a CSV export of the spreadsheet.
+
+## Data sources
+
+| Source | Used for | Licence |
+|---|---|---|
+| [War-Thunder-Datamine](https://github.com/gszabi99/War-Thunder-Datamine) | tree, costs, BR, names, version history | game content, property of Gaijin |
+| [wt-bombing-calculator](https://github.com/PablitoEssasito/wt-bombing-calculator) | bombs, bases, loadouts (from LEGION's Loadouts) | MIT, © Pawel Adamkiewicz |
+| [WT META Center](https://github.com/Ultra119/WTMETACenter) (Ultra119) | monthly statistics for Meta Rating | [AGPL-3.0](https://github.com/Ultra119/WTMETACenter?tab=AGPL-3.0-1-ov-file) |
+| [wt-data-project.data](https://github.com/ControlNet/wt-data-project.data) (ControlNet) | daily Thunderskill statistics for BR HeatMap (ground and air) | [AGPL-3.0](https://github.com/ControlNet/wt-data-project.data/blob/master/LICENSE) |
+| [War Thunder Vehicles API](https://github.com/Sgambe33/WarThunder-Vehicles-API) | thumbnails | code GPL-3.0; images are Gaijin's property |
+| [WT spreadsheet by gszabi99 – Updates](https://docs.google.com/spreadsheets/d/1tLfjD1qd828sre0NWrgO5snCdnZOvCyF4cRG2AQ6EGo) | update release dates (Predictions windows), file `assets/updates.json` | licence not stated |
+| [warthunder.com](https://warthunder.com/en/news/) | official news (title, date, link), file `assets/news.json` | Gaijin content |
+
+No code from these projects is copied. Data from WT META Center, wt-data-project
+and the datamine is read at run time; the spreadsheet data is copied into
+`assets/updates.json`.
+
+**A courtesy note.** Every source above is credited and linked, and the licences
+of the projects we read from do not require permission for this use. Still, as a
+courtesy, we recommend letting the authors of WT META Center, wt-data-project
+and the gszabi99 spreadsheet know that My Hangar uses their data before you
+publish it. The spreadsheet has no stated licence, so it is the one worth asking
+about; if its author prefers that the data is not bundled, remove
+`assets/updates.json` and the Predictions tab will fall back to the datamine
+version history. Thank you to all of them for sharing their work.
+
+## See also
+
+[WT Datamines Auto Analyzer](https://github.com/pixtolero/wt-datamines-auto-analyzer)
+is another project by the author, for anyone who wants more information from
+the datamine. It is also linked from the Predictions tab.
+
+## Licence
+
+My Hangar is released under the [MIT License](LICENSE). War Thunder and its
+content belong to Gaijin Entertainment; this project is not endorsed by them.

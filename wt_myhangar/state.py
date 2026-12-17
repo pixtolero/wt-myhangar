@@ -1,0 +1,60 @@
+"""Données de l'utilisateur (garage, réglages, suivis) dans un seul fichier JSON."""
+import json
+
+from .config import DATA_DIR
+from .net import atomic_write
+
+DEFAULTS = {
+    "language": "en",
+    "accent": "orange",
+    "notify": True,          # notifications du bureau (actualités, changement d'estimation)
+    "news_seen": None,       # identifiants d'actualités déjà vues ; None = première utilisation
+    "next_seen": "",         # dernière estimation de la prochaine mise à jour
+    "mode": 1,               # 0 = arcade, 1 = réaliste, 2 = simulateur
+    "owned": [],             # identifiants des véhicules possédés
+    "grind": {"nation": "germany", "branch": "army", "target": "", "hours_per_day": 2.0,
+              "premium": False, "rp_per_battle": 0, "minutes": 0,
+              "progress": {}},      # RP déjà gagnés par véhicule en cours de recherche
+    "trackers": [],          # événements et battle pass suivis
+    "squadron": {"weekly": 0, "progress": {}},
+    "roster": {},            # derniers choix de l'onglet Roster
+    "lineups": [],           # lineups enregistrés
+    "lfg": {},               # derniers choix de l'annonce « recherche d'escouade »
+}
+
+
+class State:
+    def __init__(self, path=None):
+        self.path = path or DATA_DIR / "state.json"
+        self.data = json.loads(json.dumps(DEFAULTS))
+        if self.path.exists():
+            try:
+                saved = json.loads(self.path.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                # Fichier illisible : on le met de côté au lieu de l'écraser.
+                self.path.replace(self.path.with_suffix(".json.bak"))
+            else:
+                for key, value in saved.items():
+                    if isinstance(value, dict) and isinstance(self.data.get(key), dict):
+                        self.data[key].update(value)
+                    else:
+                        self.data[key] = value
+
+    def __getitem__(self, key):
+        return self.data[key]
+
+    def __setitem__(self, key, value):
+        self.data[key] = value
+        self.save()
+
+    @property
+    def owned(self) -> set:
+        return set(self.data["owned"])
+
+    def set_owned(self, vehicle_id: str, owned: bool) -> None:
+        current = self.owned
+        (current.add if owned else current.discard)(vehicle_id)
+        self["owned"] = sorted(current)
+
+    def save(self) -> None:
+        atomic_write(self.path, json.dumps(self.data, ensure_ascii=False, indent=1).encode())

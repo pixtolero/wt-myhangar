@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wt-myhangar"
+version = "0.8.5"
+description = "War Thunder companion built with libadwaita"
+license = { text = "MIT" }
+readme = "README.md"
+requires-python = ">=3.10"
+# PyGObject, GTK 4 et libadwaita viennent de la distribution (voir README).
+
+[project.gui-scripts]
+wt-myhangar = "wt_myhangar.__main__:run"
+
+[tool.setuptools.packages.find]
+include = ["wt_myhangar*"]
+
+[tool.setuptools.package-data]
+wt_myhangar = ["assets/*.json", "assets/i18n/*.json", "assets/*.txt", "ui/*.css", "assets/icons/hicolor/*/apps/*.svg"]

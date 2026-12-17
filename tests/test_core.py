@@ -1,0 +1,137 @@
+import datetime as dt
+import itertools
+import random
+import unittest
+
+from wt_myhangar import gamedata, stats
+from wt_myhangar.core import bombing, grind, planner, predict
+from wt_myhangar.gamedata import GameData, Vehicle
+
+
+def veh(i, rank, rp, parent="", kind="tree", order=0):
+    return Vehicle(i, i, "germany", "army", rank, [1.0] * 3, kind, "tank", rp, rp * 2, 0, parent,
+                   0, order, 1.0, [1] * 3, [0] * 3)
+
+
+def make(vehicles, need):
+    needs = {"country_germany": {f"needBuyToOpenNextInEraTank{r}": n for r, n in need.items()}}
+    return GameData("t", vehicles, needs, {"expPenaltyPercentForHigherRank2": 60})
+
+
+def brute_force(data, target, need):
+    others = [v for v in data.vehicles.values() if v.id != target.id]
+    best = None
+    for size in range(len(others) + 1):
+        for combo in itertools.combinations(others, size):
+            have = {v.id for v in combo} | {target.id}
+            if any(data.vehicles[i].parent and data.vehicles[i].parent not in have for i in have):
+                continue
+            if any(sum(data.vehicles[i].rank == r for i in have) < need.get(r, 0)
+                   for r in range(1, target.rank)):
+                continue
+            cost = sum(data.vehicles[i].rp for i in have)
+            best = cost if best is None else min(best, cost)
+    return best
+
+
+class GrindTest(unittest.TestCase):
+    def test_matches_brute_force_on_random_trees(self):
+        rng = random.Random(7)
+        checked = 0
+        for _ in range(250):
+            vehicles = []
+            for i in range(9):
+                rank = 1 + i // 3
+                lower = [v.id for v in vehicles if v.rank <= rank]
+                parent = rng.choice(lower) if lower and rng.random() < 0.6 else ""
+                vehicles.append(veh(f"v{i}", rank, rng.randrange(100, 1000), parent, order=i))
+            need = {1: rng.randrange(0, 4), 2: rng.randrange(0, 4)}
+            data = make(vehicles, need)
+            target = vehicles[-1]
+            expected = brute_force(data, target, need)
+            chosen, missing = grind.select(data, target, set())
+            if expected is None:
+                self.assertTrue(missing)
+                continue
+            checked += 1
+            self.assertFalse(missing)
+            self.assertEqual(sum(v.rp for v in chosen), expected)
+        self.assertGreater(checked, 150)
+
+    def test_owned_vehicles_reduce_the_path(self):
+        data = make([veh("a", 1, 100), veh("b", 1, 500), veh("c", 2, 900, "a")], {1: 2})
+        self.assertEqual({v.id for v in grind.select(data, data.vehicles["c"], set())[0]}, {"a", "b", "c"})
+        self.assertEqual([v.id for v in grind.select(data, data.vehicles["c"], {"a", "b"})[0]], ["c"])
+        self.assertEqual(grind.select(data, data.vehicles["c"], {"c"}), ([], {}))
+
+    def test_penalty_and_order(self):
+        data = make([veh("a", 1, 100), veh("c", 3, 1000, "a")], {1: 1})
+        plan = grind.plan(data, "c", set(), lambda rank: 100, minutes=6)
+        self.assertEqual([s.vehicle.id for s in plan.steps], ["a", "c"])
+        self.assertAlmostEqual(plan.steps[1].factor, 0.4)
+        self.assertAlmostEqual(plan.battles, 1 + 25)
+        self.assertAlmostEqual(plan.hours, 2.6)
+
+    def test_rp_already_earned_shortens_the_plan(self):
+        data = make([veh("a", 1, 100), veh("c", 3, 1000, "a")], {1: 1})
+        plan = grind.plan(data, "c", set(), lambda rank: 100, minutes=6, progress={"c": 600, "zz": 5})
+        self.assertEqual([s.remaining for s in plan.steps], [100, 400])
+        self.assertEqual(plan.rp, 500)
+        self.assertAlmostEqual(plan.battles, 1 + 10)
+        done = grind.plan(data, "c", set(), lambda rank: 100, minutes=6, progress={"c": 5000})
+        self.assertEqual(done.steps[1].remaining, 0)
+
+
+class DataTest(unittest.TestCase):
+    def test_br(self):
+        self.assertEqual([gamedata.br_from_economic(e) for e in (0, 1, 2, 3, 30)], [1.0, 1.3, 1.7, 2.0, 11.0])
+        for e in range(45):
+            self.assertEqual(bombing.level_of(gamedata.br_from_economic(e)), e)
+
+    def test_names_and_stats(self):
+        self.assertEqual(gamedata.clean_name("▄M4 Sherman"), "M4 Sherman")
+        row = stats.parse([{"id": "x", "Сыграно игр": "1,343", "Процент побед": "47.9%",
+                            "Морские убийства": "N/A"}])["x"]
+        self.assertEqual((row["battles"], row["winrate"], row["naval"]), (1343, 47.9, 0))
+
+    def test_months(self):
+        self.assertEqual(list(stats.months_back(dt.date(2026, 2, 1), 3)), ["02-2026", "01-2026", "12-2025"])
+
+
+class ToolsTest(unittest.TestCase):
+    def test_planner(self):
+        tracker = {"target": 1000, "current": 100, "per_battle": 50, "minutes": 10,
+                   "start": "2026-12-01", "end": "2026-12-10"}
+        result = planner.forecast(tracker, dt.date(2026, 12, 6))
+        self.assertEqual((result.remaining, result.battles, result.days_left, result.status),
+                         (900, 18, 5, "behind"))
+        self.assertEqual(planner.forecast(tracker | {"current": 1000}, dt.date(2026, 12, 6)).status, "done")
+        self.assertEqual(planner.forecast(tracker, dt.date(2026, 12, 11)).status, "late")
+        self.assertEqual(planner.forecast(tracker | {"daily_cap": 100}, dt.date(2026, 12, 6)).status, "late")
+
+    def test_bombing(self):
+        self.assertEqual(bombing.per_base(100, 1000), 10)
+        self.assertEqual(bombing.bases_destroyed([{"bombId": "a", "count": 25}], {"a": 100}, 1000), 2)
+        self.assertEqual(bombing.bases_destroyed([{"bombId": "a", "count": 25}], {}, 1000), 0)
+
+
+    def test_predict(self):
+        releases = [{"version": f"2.{m}", "release": d, "devblog": None, "name": ""} for m, d in
+                    ((51, "2025-11-11"), (53, "2025-12-16"), (55, "2026-03-18"), (57, "2026-06-24"), (59, "2026-09-16"),
+                     (61, "2026-11-11"))]
+        releases.append({"version": "2.63", "release": None, "devblog": "2026-11-27", "name": ""})
+        upcoming = predict.next_updates(releases, dt.date(2026, 12, 1))
+        self.assertEqual([u["version"] for u in upcoming], ["2.63", "2.65", "2.67", "2.69", "2.71"])
+        self.assertEqual([u["slot"] for u in upcoming], [12, 3, 6, 9, 11])
+        for u in upcoming:
+            self.assertLessEqual(u["earliest"], u["expected"])
+            self.assertLessEqual(u["expected"], u["latest"])
+            self.assertIn(u["expected"].weekday(), (1, 2))
+        self.assertEqual(upcoming[1]["expected"].year, 2027)
+
+    def test_predict_needs_history(self):
+        self.assertEqual(predict.next_updates([], dt.date(2026, 12, 1)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

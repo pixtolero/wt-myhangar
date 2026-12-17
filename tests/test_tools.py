@@ -1,0 +1,202 @@
+import unittest
+
+from wt_myhangar.core import career, lfg, penetration
+
+
+def battle(time, mode, status, nation="germany", kills=2, deaths=1):
+    return {"time": time, "mode": mode, "status": status, "nation": nation, "kills": kills,
+            "deaths": deaths, "score": 100, "mine": 12, "top": 12}
+
+
+class CareerTest(unittest.TestCase):
+    def test_groups_by_mode_and_nation(self):
+        battles = [battle(1, 1, "success"), battle(2, 1, "fail", "ussr"), battle(3, 0, "success")]
+        self.assertEqual([part["battles"] for _m, part in career.by_mode(battles)], [1, 2, 0])
+        self.assertEqual({n for n, _p in career.by_nation(battles)}, {"germany", "ussr"})
+
+    def test_evolution_is_a_moving_average(self):
+        points = career.evolution([battle(1, 1, "fail"), battle(2, 1, "success"), battle(3, 1, "success")], 2)
+        self.assertEqual([round(w) for _t, w, _k in points], [0, 50, 100])
+
+
+class PenetrationTest(unittest.TestCase):
+    def test_demarre_matches_known_shell(self):
+        bullet = {"bulletType": "apcbc_tank", "mass": 6.8, "speed": 740, "caliber": 0.075, "Cx": 0.38,
+                  "explosiveMass": 0.0, "damage": {"kinetic": {"demarrePenetrationK": 1.0}}}
+        self.assertIsNone(penetration.penetration({"bulletType": "smoke_tank"}, 100))
+        self.assertGreater(penetration.penetration(bullet, 10), penetration.penetration(bullet, 1500))
+
+    def test_table_interpolates(self):
+        bullet = {"bulletType": "apds", "armorpower": {"ArmorPower10m": [100, 10], "ArmorPower1000m": [50, 1000]}}
+        self.assertAlmostEqual(penetration.penetration(bullet, 505), 75, delta=1)
+
+    def test_slope_gives_line_of_sight_without_table(self):
+        self.assertAlmostEqual(penetration.slope_multiplier({}, "x", 60, 75, 80), 2.0, places=2)
+
+
+
+class LfgTest(unittest.TestCase):
+    def test_message_in_chosen_language(self):
+        text = lfg.message("fr", "mates", "germany", "ground", 5.7, 1, 2, "ce soir", True)
+        self.assertIn("5.7", text)
+        self.assertIn("Allemagne", text)
+        self.assertIn("Chat vocal obligatoire", text)
+
+
+
+class PlannerDataTest(unittest.TestCase):
+    def test_bundled_file_and_user_override(self):
+        import json
+        from wt_myhangar.config import ASSETS_DIR
+        from wt_myhangar.core import planner
+        bundled = json.loads((ASSETS_DIR / "planner.json").read_text(encoding="utf-8"))
+        entries = planner.load_entries(bundled, {"entries": [{"id": "bp-25", "name": "Mine"}, {"id": "x"}]})
+        self.assertEqual([e["name"] for e in entries], ["Mine"])
+        season = planner.load_entries(bundled, None)[0]
+        self.assertEqual(season["target"], 1500)
+        self.assertLess(planner.parse_date(season["start"]), planner.parse_date(season["end"]))
+
+
+class DailyStatsTest(unittest.TestCase):
+    def test_parse_daily(self):
+        from wt_myhangar import stats
+        text = ("name,rb_battles,rb_win_rate,rb_air_frags_per_battle,rb_ground_frags_per_battle\n"
+                "a,100,55.5,0.5,2.0\nb,,,,\n")
+        rows = stats.parse_daily(text, 1)
+        self.assertEqual(set(rows), {"a"})
+        self.assertEqual((rows["a"]["winrate"], rows["a"]["ground"], rows["a"]["air"]), (55.5, 200, 50))
+
+
+class DevblogCategoryTest(unittest.TestCase):
+    def test_category_of(self):
+        try:
+            from wt_myhangar.ui.predict_page import category_of
+        except (ImportError, ValueError):
+            self.skipTest("GTK indisponible")
+        self.assertEqual([category_of(k) for k in ("Light Tank", "Jet Fighter", "Light Cruiser", "Tank Destroyer",
+                                                    "ATGM Carrier", "Attack Helicopter")],
+                         ["ground", "air", "naval", "ground", "ground", "air"])
+
+
+class NewsTest(unittest.TestCase):
+    PAGE = ('<div class="news"><a href="/en/news/10383-development-j-35-blue-shark-en"><img src="x.jpg"></a>'
+            '<a href="/en/news/10383-development-j-35-blue-shark-en"><h3>J-35: Blue Shark</h3><p>Summary</p></a>'
+            '<span>14 Dec 2026</span></div>'
+            '<a href="/en/news/10391-planned-technical-works-on-16122026-en#comments">3</a>')
+
+    def test_parse_listing(self):
+        from wt_myhangar.core import news
+        import datetime
+        items = news.parse_listing(self.PAGE, datetime.date(2026, 12, 16))
+        self.assertEqual([i["id"] for i in items], [10391, 10383])
+        self.assertEqual((items[1]["title"], items[1]["tag"], items[1]["date"]),
+                         ("J-35: Blue Shark Summary", "development", "2026-12-14"))
+        self.assertEqual(items[0]["title"], "Technical works on 16122026")
+
+    def test_merge_keeps_known_entries(self):
+        from wt_myhangar.core import news
+        merged = news.merge([{"id": 1, "title": "old"}], [{"id": 1, "title": "new"}, {"id": 2, "title": "x"}])
+        self.assertEqual([(e["id"], e["title"]) for e in merged], [(2, "x"), (1, "old")])
+
+
+class RosterTest(unittest.TestCase):
+    def data(self):
+        from wt_myhangar.gamedata import GameData, Vehicle
+
+        def veh(i, br, cls, kind="tree", branch="army"):
+            return Vehicle(i, i, "germany", branch, 3, [br] * 3, kind, cls, 100, 100, 0, "", 0, 0, 1.0, [1] * 3, [0] * 3)
+        vehicles = [veh("m1", 5.7, "tank"), veh("m2", 5.3, "tank"), veh("td", 5.0, "tank_destroyer"),
+                    veh("hv", 4.7, "heavy_tank"), veh("aa", 4.7, "SPAA"), veh("low", 4.0, "tank"),
+                    veh("prem", 5.7, "tank", "premium"), veh("fighter", 5.7, "fighter", branch="aviation")]
+        return GameData("t", vehicles, {}, {})
+
+    def test_only_owned_in_range_and_never_unowned_premium(self):
+        from wt_myhangar.core import roster
+        data = self.data()
+        owned = {"m1", "m2", "td", "hv", "aa", "low", "fighter"}
+        lineup = roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8)
+        ids = [v.id for v in lineup]
+        self.assertEqual(set(ids), {"m1", "m2", "td", "hv", "aa"})      # ni « low » (hors plage), ni « prem », ni avion
+        self.assertLessEqual(roster.spread(lineup, 1), 1.0)
+        self.assertEqual(ids[0], "m1")
+        self.assertNotIn("prem", [v.id for v in roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8, True)])
+
+    def test_unowned_tree_vehicles_on_request(self):
+        from wt_myhangar.core import roster
+        lineup = roster.suggest(self.data(), set(), "germany", "ground", 1, 5.7, 8, include_unowned=True)
+        self.assertEqual({v.id for v in lineup}, {"m1", "m2", "td", "hv", "aa"})
+        self.assertEqual(roster.suggest(self.data(), set(), "germany", "ground", 1, 5.7, 8), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class AlertsTest(unittest.TestCase):
+    def test_unseen_and_remember(self):
+        from wt_myhangar.core import alerts
+        items = [{"id": 5}, {"id": 4}, {"id": 3}]
+        self.assertEqual([i["id"] for i in alerts.unseen(items, [4, 3])], [5])
+        self.assertEqual(alerts.unseen(items, None), items)
+        self.assertEqual(alerts.remember(items, [9, 3]), [9, 5, 4, 3])
+
+    def test_estimate_change(self):
+        import datetime as dt
+        from wt_myhangar.core import alerts
+        a = alerts.estimate_key([{"version": "2.63", "expected": dt.date(2026, 12, 16)}])
+        b = alerts.estimate_key([{"version": "2.63", "expected": dt.date(2026, 12, 18)}])
+        self.assertEqual(a, "2.63|2026-12-16")
+        self.assertIsNone(alerts.estimate_change("", a))      # première fois : pas d'alerte
+        self.assertIsNone(alerts.estimate_change(a, a))
+        self.assertEqual(alerts.estimate_change(a, b), ("2.63", dt.date(2026, 12, 18)))
+        self.assertEqual(alerts.estimate_key([]), "")
+
+
+class CompareDeltaTest(unittest.TestCase):
+    def test_delta_text(self):
+        from wt_myhangar.core.specs import delta_text
+        self.assertEqual(delta_text(45, 51.5, 1, "km/h"), "+6.5 km/h")
+        self.assertEqual(delta_text(16.0, 11.6, 1, "t"), "-4.4 t")
+        self.assertEqual(delta_text(3, 3, 0), "=")
+        self.assertEqual(delta_text(None, 3, 0), "—")
+        self.assertEqual(delta_text(155, 400, 0, "hp"), "+245 hp")
+
+
+class BackupTest(unittest.TestCase):
+    def test_round_trip_and_validation(self):
+        from wt_myhangar.core import backup
+        data = {"owned": ["a", "b"], "lineups": [{"id": "x"}], "trackers": [], "grind": {"target": "t"},
+                "language": "fr", "accent": "orange"}
+        raw = backup.export(data, "0.8.3")
+        found = backup.parse(raw)
+        self.assertEqual(found["owned"], ["a", "b"])
+        self.assertNotIn("language", found)                  # réglages propres à l'ordinateur
+        for bad in (b"not json", b"{}", b'{"app":"wt-myhangar","format":1,"data":{"owned":"x"}}',
+                    b'{"app":"wt-myhangar","format":9,"data":{"owned":[]}}',
+                    b'{"app":"wt-myhangar","format":1,"data":{"owned":[1]}}',
+                    b'{"app":"wt-myhangar","format":1,"data":{}}'):
+            with self.assertRaises(ValueError):
+                backup.parse(bad)
+
+
+class VehicleStatsTest(unittest.TestCase):
+    def battle(self, time, status, vehicles, kills=1, deaths=1):
+        return {"time": time, "status": status, "vehicles": vehicles, "kills": kills, "deaths": deaths,
+                "score": 100, "mine": 10, "top": 10, "mode": 1}
+
+    def test_by_vehicle_and_ranking(self):
+        from wt_myhangar.core import career
+        battles = [self.battle(1, "fail", ["a"]), self.battle(2, "fail", ["a", "b"]), self.battle(3, "success", ["a"]),
+                   self.battle(4, "success", ["b"])]
+        rows = {r["id"]: r for r in career.by_vehicle(battles)}
+        self.assertEqual((rows["a"]["battles"], rows["a"]["losses"], rows["a"]["wins"]), (3, 2, 1))
+        self.assertEqual([r["id"] for r in career.ranked(list(rows.values()), "losses")], ["a", "b"])
+        self.assertEqual([r["id"] for r in career.ranked(list(rows.values()), "worst")], ["a"])  # b : 2 parties < 3
+        self.assertEqual(career.by_vehicle(battles, {"b"})[0]["id"], "b")
+
+    def test_period(self):
+        from wt_myhangar.core import career
+        battles = [{"time": 1000}, {"time": 1000 + 10 * 86400}]
+        now = 1000 + 11 * 86400
+        self.assertEqual(len(career.in_period(battles, 7, now)), 1)
+        self.assertEqual(len(career.in_period(battles, None, now)), 2)

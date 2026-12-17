@@ -1,0 +1,104 @@
+import datetime as dt
+
+from ..core import matchmaking
+from ..gamedata import br_from_economic
+from ..i18n import N_, options, tr
+from .gi_setup import Adw, Gtk
+from .replay_page import ReplayPage
+from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
+
+BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
+STEP_NAMES = (N_("Top of the match (+0.0)"), "+0.3", "+0.7", N_("Full uptier (+1.0 or more)"))
+STATUS = {"success": N_("Victory"), "fail": N_("Defeat")}
+
+
+def level(spread: float) -> str:
+    """Classe de couleur : vert en haut de partie, rouge en uptier complet."""
+    return f"mm-{min(3, round(spread / 0.35))}"
+
+
+def coloured(text: str, css: str) -> Gtk.Label:
+    return Gtk.Label(label=text, css_classes=["numeric", css])
+
+
+def percent(value) -> str:
+    return "—" if value is None else f"{value:.0f} %"
+
+
+class MatchmakingPage(ReplayPage):
+    title = N_("Matchmaking")
+    icon = "media-playlist-shuffle-symbolic"
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        self.branch = Combo(tr("Branch"), [("", tr("All")), *options(BRANCHES)], "", lambda _k: self.draw())
+        self.add(tr("My battles"), self.folder_row, self.account, self.branch,
+                 description=tr("BR spread between your lineup and the highest BR in each battle, "
+                                "for the game mode selected at the top of the window."))
+        self.tiles = Tiles()
+        self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
+        self.add(tr("Overview"), self.note, self.tiles)
+        self.steps, self.brackets, self.recent = Rows(), Rows(), Rows()
+        self.details = [self.add(tr("BR spread"), self.steps),
+                        self.add(tr("By your BR"), self.brackets),
+                        self.add(tr("Latest battles"), self.recent)]
+
+    def draw(self):
+        self.draw_folder()
+        data = self.ctx.data
+        battles = self.account_battles()
+        if self.show_empty(battles):
+            return
+        in_branch = [b for b in battles if self.branch.key in ("", matchmaking.branch_of(data, b["vehicles"]))]
+        shown = [b for b in in_branch if b["mode"] == self.ctx.mode]
+        for group in self.details:
+            group.set_visible(bool(shown))
+        self.tiles.set_visible(bool(shown))
+        self.note.set_visible(not shown)
+        if not shown:
+            self.note.set_label(self.empty_text(in_branch))
+        if not shown:
+            return
+
+        total = matchmaking.summary(shown)
+        self.tiles.fill([(tr("battles"), fmt(total["battles"])), (tr("win rate"), percent(total["win_rate"])),
+                         (tr("average spread"), f"+{total['spread']:.2f}", level(total["spread"])),
+                         (tr("top of the match"), percent(total["top"]), "mm-0"),
+                         (tr("full uptiers"), percent(total["full"]), "mm-3"),
+                         (tr("kills / deaths"), "—" if total["kd"] is None else f"{total['kd']:.2f}")])
+
+        rows = []
+        for number, (name, part) in enumerate(zip(STEP_NAMES, matchmaking.by_step(shown))):
+            share = 100 * part["battles"] / total["battles"]
+            bar = Gtk.LevelBar(min_value=0, max_value=100, value=share, width_request=110,
+                               valign=Gtk.Align.CENTER)
+            for offset in ("low", "high", "full"):
+                bar.remove_offset_value(offset)
+            bar.add_css_class(f"mm-{number}")
+            text = tr("battles: {n}", n=part["battles"])
+            if part["battles"]:
+                text += " · " + tr("win rate {rate}", rate=percent(part["win_rate"])) + " · " + tr(
+                    "kills {kills} · deaths {deaths} · score {score}", kills=f"{part['kills']:.1f}",
+                    deaths=f"{part['deaths']:.1f}", score=fmt(part["score"]))
+            rows.append(action_row(tr(name), text, [bar, coloured(percent(share), f"mm-{number}")]))
+        self.steps.fill(rows)
+
+        self.brackets.fill(
+            action_row(f"BR {br_text(br)}",
+                       tr("battles: {n}", n=part["battles"]) + " · "
+                       + tr("average spread +{spread}", spread=f"{part['spread']:.2f}") + " · "
+                       + tr("win rate {rate}", rate=percent(part["win_rate"])),
+                       [coloured(tr("top: {p}", p=percent(part["top"])), "mm-0"),
+                        coloured(tr("full uptier: {p}", p=percent(part["full"])), "mm-3")])
+            for br, part in matchmaking.by_br(shown))
+
+        rows = []
+        for battle in shown[:30]:
+            when = dt.datetime.fromtimestamp(battle["time"]).strftime(tr("%d/%m/%Y, %H:%M"))
+            names = ", ".join(data.vehicles[v].name for v in battle["vehicles"] if v in data.vehicles)
+            title = (f"BR {br_text(br_from_economic(battle['mine']))} → "
+                     f"{br_text(br_from_economic(battle['top']))} · {tr(STATUS.get(battle['status'], N_('No result')))}")
+            text = when + " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=battle["kills"],
+                                     deaths=battle["deaths"], score=fmt(battle["score"]))
+            rows.append(action_row(title, f"{text}\n{names}", [coloured(f"+{matchmaking.spread(battle):.1f}", level(matchmaking.spread(battle)))]))
+        self.recent.fill(rows)

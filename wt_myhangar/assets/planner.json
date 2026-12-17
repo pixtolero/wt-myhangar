@@ -1,0 +1,19 @@
+{
+ "format": 1,
+ "note": "Own planner data. Add entries here, or in planner.json inside the app's data folder (same format, merged by id). Dates are YYYY-MM-DD, UTC. 'target' = points to earn in total.",
+ "entries": [
+  {
+   "id": "bp-25",
+   "kind": "pass",
+   "name": "Battle Pass Season XXV: Steel Fury",
+   "start": "2026-10-21",
+   "end": "2027-01-20",
+   "target": 1500,
+   "per_battle": 0,
+   "minutes": 10,
+   "daily_cap": 0,
+   "url": "https://wiki.warthunder.com/battlepass/bp_25_season",
+   "note": "150 levels at 10 points; level 151+ repeats (80 Warbonds each). Points come from login (1-5), daily tasks (2-5), challenges (30 each, one new batch a week). The improved pass adds 150 points. Runs 21 Oct 12:00 GMT to 20 Jan 12:00 GMT."
+  }
+ ]
+}

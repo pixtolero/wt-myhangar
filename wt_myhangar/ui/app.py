@@ -1,0 +1,528 @@
+import datetime as dt
+import faulthandler
+import json
+import sys
+from pathlib import Path
+
+from .. import APP_ID, __version__, gamedata, i18n, net, stats
+from ..core import alerts, backup, meta, predict
+from ..i18n import N_, tr
+from ..state import State
+from .gi_setup import Adw, Gdk, Gio, GLib, GObject, Gtk
+from .bombing_page import BombingPage
+from .career_page import CareerPage
+from .compare_page import ComparePage
+from .farm_page import FarmPage
+from .garage_page import GaragePage
+from .grind_page import GrindPage
+from .heatmap_page import HeatmapPage
+from .lfg_page import LfgPage
+from .matchmaking_page import MatchmakingPage
+from .meta_page import MetaPage
+from .planner_page import PlannerPage
+from .roster_page import RosterPage
+from .predict_page import PredictPage, load as load_news
+from .squadron_page import SquadronPage
+from .widgets import Combo, run_async, switch
+
+# Sidebar sections, in display order: (title, pages).
+SECTIONS = [(N_("Progression"), ["grind", "garage", "roster", "squadron", "planner"]),
+            (N_("Analysis"), ["matchmaking", "statistics", "compare"]),
+            (N_("Community"), ["meta", "heatmap", "predictions", "lfg"]),
+            (N_("Tools"), ["farming", "bombing"])]
+_CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": MatchmakingPage, "roster": RosterPage,
+            "statistics": CareerPage, "compare": ComparePage, "lfg": LfgPage, "planner": PlannerPage,
+            "farming": FarmPage, "squadron": SquadronPage, "meta": MetaPage, "heatmap": HeatmapPage,
+            "bombing": BombingPage, "predictions": PredictPage}
+PAGES = [(key, _CLASSES[key]) for _title, keys in SECTIONS for key in keys]
+SECTION_OF = {key: title for title, keys in SECTIONS for key in keys}
+
+
+class Context:
+    """Ce que les onglets partagent."""
+
+    def __init__(self):
+        self.state = State()
+        i18n.set_language(self.state["language"])      # avant de construire les onglets
+        self.data = None
+        self.replays = None              # (dossier, résultat de l'analyse)
+        self.stats, self.stats_month, self.scores = {}, "", {}
+
+    @property
+    def mode(self) -> int:
+        return self.state["mode"]
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app, ctx=None, size=(1100, 780)):
+        super().__init__(application=app, title="My Hangar", default_width=size[0], default_height=size[1],
+                         width_request=400, height_request=420)
+        self.ctx = ctx or Context()
+        app.apply_accent(self.ctx.state["accent"])
+        self.pages, self.current, self.badges = {}, "grind", {}
+        self.news_ids, self.announced = [], set()
+        self.load_id = 0
+
+        self.stack = Gtk.Stack(hhomogeneous=False, vhomogeneous=False)
+        self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
+        for key, cls in PAGES:
+            page = cls(self.ctx)
+            self.pages[key] = page
+            self.stack.add_named(page, key)
+            box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8)
+            box.append(Gtk.Image(icon_name=cls.icon))
+            box.append(Gtk.Label(label=tr(cls.title), xalign=0, hexpand=True))
+            badge = Gtk.Label(css_classes=["news-badge"], visible=False, valign=Gtk.Align.CENTER)
+            box.append(badge)
+            self.badges[key] = badge
+            self.sidebar.append(Gtk.ListBoxRow(child=box, name=key))
+        self.loading = Adw.StatusPage(title=tr("Preparing your hangar"), icon_name="folder-download-symbolic")
+        self.retry = Gtk.Button(label=tr("Retry"), halign=Gtk.Align.CENTER, css_classes=["pill"], visible=False)
+        self.retry.connect("clicked", lambda _b: self.load_data())
+        self.loading.set_child(self.retry)
+        self.stack.add_named(self.loading, "loading")
+
+        side = Adw.ToolbarView()
+        side_header = Adw.HeaderBar(title_widget=Adw.WindowTitle(
+            title="My Hangar", subtitle=f"v{__version__}"))
+        menu = Gio.Menu()
+        menu.append(tr("Refresh data"), "app.refresh")
+        menu.append(tr("Export my data…"), "app.export-data")
+        menu.append(tr("Import my data…"), "app.import-data")
+        menu.append(tr("Preferences"), "app.preferences")
+        menu.append(tr("About My Hangar"), "app.about")
+        side_header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True,
+                                            tooltip_text=tr("Main menu")))
+        search_button = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text=tr("Search tabs (Ctrl+F)"))
+        side_header.pack_start(search_button)
+        self.search_entry = Gtk.SearchEntry(placeholder_text=tr("Search tabs"))
+        self.search_bar = Gtk.SearchBar(child=self.search_entry)
+        self.search_bar.connect_entry(self.search_entry)
+        search_button.bind_property("active", self.search_bar, "search-mode-enabled",
+                                    GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        side.add_top_bar(side_header)
+        side.add_top_bar(self.search_bar)
+        side.set_content(Gtk.ScrolledWindow(child=self.sidebar, hscrollbar_policy=Gtk.PolicyType.NEVER))
+
+        header = Adw.HeaderBar()
+        self.modes = Gtk.DropDown.new_from_strings([tr(mode) for mode in gamedata.MODES])
+        self.modes.set_selected(self.ctx.mode)
+        self.modes.set_tooltip_text(tr("Game mode"))
+        self.modes.connect("notify::selected", self.mode_changed)
+        header.pack_start(self.modes)
+        refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Refresh data"))
+        refresh.connect("clicked", lambda _b: self.load_data(force=True))
+        header.pack_end(refresh)
+        self.spinner = Gtk.Spinner()
+        header.pack_end(self.spinner)
+        self.toasts = Adw.ToastOverlay(child=self.stack)
+        content = Adw.ToolbarView()
+        content.add_top_bar(header)
+        content.set_content(self.toasts)
+
+        self.content_page = Adw.NavigationPage(title=tr("Grind"), child=content)
+        self.split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=220)
+        self.split.set_sidebar(Adw.NavigationPage(title="My Hangar", child=side))
+        self.split.set_content(self.content_page)
+        self.set_content(self.split)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 700sp"))
+        narrow.add_setter(self.split, "collapsed", True)
+        narrow.add_setter(refresh, "visible", False)   # « Refresh data » reste dans le menu principal
+        self.add_breakpoint(narrow)
+
+        self.sidebar.set_header_func(self.section_header)
+        self.sidebar.set_filter_func(self.matches_search)
+        self.search_entry.connect("search-changed", lambda _e: self.search_changed())
+        self.search_entry.connect("activate", lambda _e: self.open_first_match())
+        self.search_bar.connect("notify::search-mode-enabled", self.search_toggled)
+        action = Gio.SimpleAction.new("search", None)
+        action.connect("activate", lambda *_: self.search_bar.set_search_mode(not self.search_bar.get_search_mode()))
+        self.add_action(action)
+        app.set_accels_for_action("win.search", ["<Control>f"])
+
+        self.sidebar.connect("row-selected", self.row_selected)
+        self.sidebar.connect("row-activated", lambda *_: self.split.set_show_content(True))
+        self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+        self.load_data()
+        # Veille des actualités : une première fois peu après le démarrage, puis toutes les 30 minutes.
+        GLib.timeout_add_seconds(8, self.first_news_check)
+        self.news_timer = GLib.timeout_add_seconds(1800, self.periodic_news_check)
+        self.connect("destroy", lambda *_: GLib.source_remove(self.news_timer))
+
+    def section_header(self, row, before):
+        title = SECTION_OF[row.get_name()]
+        if before is None or SECTION_OF[before.get_name()] != title:
+            row.set_header(Gtk.Label(label=tr(title), xalign=0, margin_start=12, margin_end=12, margin_top=14,
+                                     margin_bottom=2, css_classes=["caption-heading", "dim-label"]))
+        else:
+            row.set_header(None)
+
+    def matches_search(self, row) -> bool:
+        needle = self.search_entry.get_text().strip().casefold()
+        return not needle or needle in tr(self.pages[row.get_name()].title).casefold()
+
+    def search_changed(self):
+        self.sidebar.invalidate_filter()
+        self.sidebar.invalidate_headers()
+
+    def open_first_match(self):
+        for index in range(len(PAGES)):
+            row = self.sidebar.get_row_at_index(index)
+            if self.matches_search(row):
+                self.sidebar.select_row(row)
+                self.split.set_show_content(True)
+                return
+
+    def search_toggled(self, *_):
+        if not self.search_bar.get_search_mode():
+            self.search_entry.set_text("")
+        else:
+            self.search_entry.grab_focus()
+
+    def show(self, key):
+        index = [k for k, _ in PAGES].index(key)
+        self.sidebar.select_row(self.sidebar.get_row_at_index(index))
+
+    def first_news_check(self):
+        self.check_news()
+        return False
+
+    def periodic_news_check(self):
+        self.check_news()
+        return True
+
+    def check_news(self):
+        run_async(load_news, self.news_checked, lambda _error: None)
+
+    def set_badge(self, key, count):
+        badge = self.badges[key]
+        badge.set_label(str(min(count, 99)))
+        badge.set_visible(count > 0)
+
+    def mark_news_seen(self):
+        state = self.ctx.state
+        state["news_seen"] = alerts.remember(self.pages["predictions"].result["news"], state["news_seen"]) \
+            if self.pages["predictions"].result else state["news_seen"]
+        self.set_badge("predictions", 0)
+        self.get_application().withdraw_notification("news")
+
+    def news_checked(self, result):
+        state, page = self.ctx.state, self.pages["predictions"]
+        page.show(result)
+        seen = state["news_seen"]
+        if seen is None:                       # première utilisation : on ne signale pas tout l'historique
+            state["news_seen"] = alerts.remember(result["news"], [])
+            seen = state["news_seen"]
+        fresh = alerts.unseen(result["news"], seen)
+        watching = self.current == "predictions" and self.is_active()
+        if watching:
+            self.mark_news_seen()
+            fresh = []
+        self.set_badge("predictions", len(fresh))
+        todo = [item for item in fresh if item["id"] not in self.announced]
+        app = self.get_application()
+        if todo and state["notify"] and not self.is_active():
+            self.announced.update(item["id"] for item in todo)
+            note = Gio.Notification.new(tr("New War Thunder news"))
+            note.set_body("\n".join(item["title"] for item in todo[:3]) + (" …" if len(todo) > 3 else ""))
+            note.set_icon(Gio.ThemedIcon.new(APP_ID))
+            note.set_default_action("app.show-predictions")
+            app.send_notification("news", note)
+        # Changement de la prochaine mise à jour estimée (ex. un devblog resserre la fourchette).
+        key = alerts.estimate_key(predict.next_updates(result["releases"], dt.date.today()))
+        change = alerts.estimate_change(state["next_seen"], key)
+        if key != state["next_seen"]:
+            state["next_seen"] = key
+        if change and state["notify"]:
+            text = tr("Update {version} is now expected around {date}", version=change[0],
+                      date=change[1].strftime(tr("%d/%m/%Y")))
+            if self.is_active():
+                self.toast(text)
+            else:
+                note = Gio.Notification.new(tr("Next update estimate changed"))
+                note.set_body(text)
+                note.set_icon(Gio.ThemedIcon.new(APP_ID))
+                note.set_default_action("app.show-predictions")
+                app.send_notification("estimate", note)
+
+    def row_selected(self, _list, row):
+        if row:
+            self.current = row.get_name()
+            self.content_page.set_title(tr(self.pages[self.current].title))
+            self.update_view()
+
+    def update_view(self):
+        page = self.pages[self.current]
+        if page.needs_game_data and not self.ctx.data:
+            self.stack.set_visible_child_name("loading")
+            return
+        self.stack.set_visible_child_name(self.current)
+        page.refresh()
+        if self.current == "predictions":
+            self.mark_news_seen()
+
+    def mode_changed(self, *_):
+        self.ctx.state["mode"] = self.modes.get_selected()
+        self.ctx.stats, self.ctx.stats_month, self.ctx.scores = {}, "", {}
+        self.pages["bombing"].mode_changed()
+        self.update_view()
+        self.load_stats()
+
+    def toast(self, message, undo=None):
+        """Message bref ; avec `undo`, un bouton Annuler rappelle cette fonction."""
+        toast = Adw.Toast(title=message, use_markup=False, timeout=6 if undo is None else 8)
+        if undo is not None:
+            toast.set_button_label(tr("Undo"))
+            toast.connect("button-clicked", lambda _t: undo())
+        self.toasts.add_toast(toast)
+
+    def load_data(self, force=False):
+        self.spinner.start()
+        self.retry.set_visible(False)
+        self.loading.set_description(tr("Reading game data…"))
+
+        def done(data):
+            data.rename(i18n.language())       # la langue a pu changer pendant le chargement
+            self.ctx.data = data
+            self.update_view()
+            self.load_stats()
+            if force:
+                self.toast(tr("Data up to date (version {version})", version=data.version))
+
+        def failed(error):
+            self.spinner.stop()
+            self.loading.set_description(tr("Could not load the game data.") + f"\n{error}")
+            self.retry.set_visible(True)
+            if force:
+                self.toast(tr("Refresh failed"))
+
+        def work():
+            return gamedata.load(0 if force else net.DAY,
+                                 lambda text: GLib.idle_add(lambda: self.loading.set_description(text) and False))
+
+        run_async(work, done, failed)
+
+    def load_stats(self):
+        if not self.ctx.data:
+            return
+        self.load_id += 1
+        ticket, mode, data = self.load_id, self.ctx.mode, self.ctx.data
+        self.spinner.start()
+
+        def work():
+            month, rows = stats.load(mode, stats.latest_month(dt.date.today()))
+            return month, rows, meta.scores(data, rows, mode)
+
+        def done(result):
+            if ticket != self.load_id:     # le mode a changé entre-temps
+                return
+            self.ctx.stats_month, self.ctx.stats, self.ctx.scores = result
+            self.spinner.stop()
+            if self.pages[self.current].needs_stats:
+                self.update_view()
+
+        def failed(_error):
+            if ticket == self.load_id:
+                self.spinner.stop()
+                self.toast(tr("Community statistics unavailable"))
+
+        run_async(work, done, failed)
+
+
+class Application(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.prefs = None
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        # L'icône est fournie avec le programme : elle apparaît même sans install.sh.
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        theme.add_search_path(str(Path(__file__).parents[1] / "assets" / "icons"))
+        Gtk.Window.set_default_icon_name(APP_ID)
+        css = Gtk.CssProvider()
+        css.load_from_path(str(Path(__file__).with_name("style.css")))
+        self.accent_css = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.accent_css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self.apply_accent())
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        for name, callback, accels in (("quit", lambda *_: self.quit(), ["<Control>q"]),
+                                       ("about", self.about, ["F1"]),
+                                       ("preferences", self.preferences, ["<Control>comma"]),
+                                       ("refresh", self.refresh, ["<Control>r", "F5"]),
+                                       ("show-predictions", self.show_predictions, []),
+                                       ("export-data", self.export_data, []),
+                                       ("import-data", self.import_data, [])):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", callback)
+            self.add_action(action)
+            self.set_accels_for_action(f"app.{name}", accels)
+
+    def apply_accent(self, choice=None):
+        """Orange War Thunder (par défaut) ou couleur d'accent du système."""
+        if choice is not None:
+            self.accent = choice
+        if getattr(self, "accent", "orange") != "orange":
+            self.accent_css.load_from_string("")
+            return
+        dark = Adw.StyleManager.get_default().get_dark()
+        bg, text = ("#e8710a", "#ff9a4d") if dark else ("#d9600b", "#b8470a")
+        self.accent_css.load_from_string(
+            f"@define-color accent_bg_color {bg}; @define-color accent_color {text};"
+            "@define-color accent_fg_color #ffffff;")
+
+    def export_data(self, *_):
+        window = self.get_active_window()
+        if not isinstance(window, Window):
+            return
+        dialog = Gtk.FileDialog(title=tr("Export my data…"),
+                                initial_name=f"wt-myhangar-backup-{dt.date.today().isoformat()}.json")
+
+        def finished(_dialog, result):
+            try:
+                path = dialog.save_finish(result).get_path()
+                Path(path).write_bytes(backup.export(window.ctx.state.data, __version__))
+            except GLib.Error:
+                return
+            except OSError:
+                window.toast(tr("Could not write the file"))
+                return
+            window.toast(tr("Data exported"))
+        dialog.save(window, None, finished)
+
+    def import_data(self, *_):
+        window = self.get_active_window()
+        if not isinstance(window, Window):
+            return
+        dialog = Gtk.FileDialog(title=tr("Import my data…"))
+
+        def finished(_dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            try:
+                found = backup.parse(Path(path).read_bytes())
+            except (OSError, ValueError):
+                window.toast(tr("This file is not a My Hangar backup"))
+                return
+            state = window.ctx.state
+            before = {key: json.loads(json.dumps(state[key])) for key in found}
+            self.restore(window, found)
+
+            def undo():
+                self.restore(self.get_active_window(), before, tr("Import cancelled"))
+            window.toast(tr("Data imported"), undo)
+        dialog.open(window, None, finished)
+
+    def restore(self, window, values, message=None):
+        """Remplace des sections de données, puis recrée la fenêtre pour que chaque onglet les relise."""
+        for key, value in values.items():
+            window.ctx.state[key] = value
+        GLib.idle_add(lambda: self.rebuild(window, None, message) and False)
+
+    def show_predictions(self, *_):
+        window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        if window:
+            window.show("predictions")
+            window.present()
+
+    def refresh(self, *_):
+        window = self.get_active_window()
+        if window:
+            window.load_data(force=True)
+
+    def do_activate(self):
+        (self.get_active_window() or Window(self)).present()
+
+    def preferences(self, *_):
+        window = next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        if window is None:
+            return
+        if self.prefs:                          # déjà ouvertes
+            self.prefs.present()
+            return
+        dialog = Adw.PreferencesWindow(transient_for=window, modal=True, search_enabled=False,
+                                       title=tr("Preferences"), default_width=420, default_height=340)
+
+        def chosen(code):
+            window.ctx.state["language"] = code
+            # La liste est encore en train de signaler le choix : on reconstruit juste après.
+            GLib.idle_add(lambda: self.rebuild(window, dialog) and False)
+
+        language = Combo(tr("Language"), [(code, name) for code, (name, _column) in i18n.LANGUAGES.items()],
+                         i18n.language(), chosen)
+        def accent_chosen(key):
+            window.ctx.state["accent"] = key
+            self.apply_accent(key)
+            window.queue_draw()
+
+        accent = Combo(tr("Accent colour"), [("orange", tr("War Thunder orange")), ("system", tr("System"))],
+                       window.ctx.state["accent"], accent_chosen)
+        group = Adw.PreferencesGroup()
+        group.add(language)
+        group.add(accent)
+        group.add(switch(tr("Desktop notifications"), window.ctx.state["notify"],
+                         lambda value: window.ctx.state.__setitem__("notify", value),
+                         tr("New official news and changes to the next update estimate")))
+        page = Adw.PreferencesPage()
+        page.add(group)
+        dialog.add(page)
+        dialog.connect("close-request", lambda _w: setattr(self, "prefs", None))
+        self.prefs = dialog
+        dialog.present()
+
+    def rebuild(self, old, dialog, message=None):
+        """Recrée la fenêtre dans la nouvelle langue, sur le même onglet."""
+        ctx, current = old.ctx, old.current
+        i18n.set_language(ctx.state["language"])
+        if ctx.data:
+            ctx.data.rename(i18n.language())
+        size = old.get_default_size()
+        maximized = old.is_maximized()
+        window = Window(self, ctx, size)
+        if maximized:
+            window.maximize()
+        window.show(current)
+        self.prefs = None
+        if dialog is not None:
+            dialog.destroy()
+        window.present()
+        old.destroy()
+        if message:
+            window.toast(message)
+
+    def about(self, *_):
+        info = dict(application_name="My Hangar", application_icon=APP_ID, version=__version__,
+                    license_type=Gtk.License.MIT_X11,
+                    comments=tr("Unofficial companion for War Thunder. Not affiliated with Gaijin Entertainment."))
+        window = self.get_active_window()
+        if hasattr(Adw, "AboutDialog"):         # libadwaita 1.5 et plus
+            Adw.AboutDialog(**info).present(window)
+        else:
+            Adw.AboutWindow(transient_for=window, **info).present()
+
+
+def watch_freezes(seconds=10):
+    """Si l'interface reste bloquée, écrit dans le terminal où le programme est arrêté."""
+    if sys.stderr is None:
+        return
+
+    def rearm():
+        faulthandler.dump_traceback_later(seconds)
+        return True
+
+    rearm()
+    GLib.timeout_add_seconds(2, rearm)
+
+
+def main(argv):
+    if sys.stderr is not None:
+        faulthandler.enable()      # trace Python en cas de plantage
+    watch_freezes()
+    try:
+        return Application().run(argv)
+    finally:
+        faulthandler.cancel_dump_traceback_later()

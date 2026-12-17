@@ -1,0 +1,30 @@
+"""Tests d'interface : ignorés sans GTK ou sans écran."""
+import unittest
+
+try:
+    from wt_myhangar.ui.gi_setup import Gtk
+    from wt_myhangar.ui.widgets import Combo
+    DISPLAY = Gtk.init_check()
+except (ImportError, ValueError):
+    DISPLAY = False
+
+
+@unittest.skipUnless(DISPLAY, "GTK ou écran indisponible")
+class ComboTest(unittest.TestCase):
+    def test_reloading_the_list_from_its_own_callback_does_not_loop(self):
+        items = [("a", "A"), ("b", "B"), ("c", "C")]
+        calls = []
+
+        def chosen(key):
+            calls.append(key)
+            self.assertLess(len(calls), 5, "le choix se relance en boucle")
+            combo.set_items(items, key)
+
+        combo = Combo("x", items, "a", chosen)
+        combo.set_selected(2)
+        combo.set_selected(1)
+        self.assertEqual(calls, ["c", "b"])
+
+
+if __name__ == "__main__":
+    unittest.main()

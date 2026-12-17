@@ -1,0 +1,135 @@
+"""Base des onglets alimentés par les replays : dossier, analyse et choix du compte."""
+from .. import replays
+from ..gamedata import MODES
+from ..i18n import tr
+from .gi_setup import Adw, Gtk
+from .widgets import Combo, Page, run_async, select_folder
+
+
+class ReplayPage(Page):
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        self.scanning, self.error = False, ""
+        self.folder_row = Adw.ActionRow(use_markup=False, title=tr("Replay folder"))
+        choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
+        choose.connect("clicked", lambda _b: select_folder(self, self.folder, self.folder_chosen))
+        self.scan_button = Gtk.Button(label=tr("Scan"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        self.scan_button.connect("clicked", lambda _b: self.scan())
+        self.folder_row.add_suffix(choose)
+        self.folder_row.add_suffix(self.scan_button)
+        self.account = Combo(tr("Account"), on_change=lambda _k: self.draw())
+        # Sans aucun replay lu, une page d'accueil guide l'utilisateur au lieu de pages vides.
+        self.status = Adw.StatusPage(vexpand=True)
+        self.status_actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
+        self.status.set_child(self.status_actions)
+        self.set_child(None)  # `page` quitte son parent d'origine avant d'entrer dans la pile
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.stack.add_named(self.page, "content")
+        self.stack.add_named(self.status, "empty")
+        self.set_child(self.stack)
+
+    @property
+    def folder(self) -> str:
+        return self.ctx.state.data.get("replay_dir") or replays.guess_folder()
+
+    def folder_chosen(self, path):
+        self.ctx.state["replay_dir"] = path
+        self.ctx.replays = None
+        self.scan()
+
+    def scan(self):
+        folder = self.folder
+        if self.scanning or not folder:
+            return
+        self.scanning, self.error = True, ""
+
+        def done(found):
+            self.scanning, self.ctx.replays = False, (folder, found)
+            self.draw()
+
+        def failed(error):
+            self.scanning, self.error = False, str(error)
+            self.draw()
+
+        run_async(lambda: replays.scan(folder), done, failed)
+        self.draw()
+
+    def refresh(self):
+        if not self.ctx.data:
+            return
+        # Premier affichage, ou dossier changé ailleurs : on (re)lit sans attendre de clic.
+        if self.folder and not self.error and (not self.ctx.replays or self.ctx.replays[0] != self.folder):
+            self.scan()
+        else:
+            self.draw()
+
+    def account_battles(self) -> list:
+        accounts = self.ctx.replays[1]["accounts"] if self.ctx.replays else {}
+        ordered = sorted(accounts.items(), key=lambda item: -item[1]["replays"])
+        self.account.set_items([(uid, tr("{name} (replays: {n})", name=a["name"], n=a["replays"]))
+                                for uid, a in ordered], self.account.key)
+        self.account.set_visible(len(ordered) > 1)
+        return accounts[self.account.key]["battles"] if self.account.key in accounts else []
+
+    def draw_folder(self):
+        self.folder_row.set_subtitle(self.folder or tr("Not found: select the game's “Replays” folder"))
+        self.scan_button.set_sensitive(bool(self.folder) and not self.scanning)
+
+    def show_empty(self, battles) -> bool:
+        """Affiche la page d'accueil quand aucun combat n'a été lu ; renvoie True dans ce cas."""
+        if battles and not self.scanning:
+            self.stack.set_visible_child_name("content")
+            return False
+        child = self.status_actions.get_first_child()
+        while child:
+            self.status_actions.remove(child)
+            child = self.status_actions.get_first_child()
+        choose = Gtk.Button(label=tr("Choose the Replays folder…"), css_classes=["pill"])
+        choose.connect("clicked", lambda _b: select_folder(self, self.folder, self.folder_chosen))
+        again = Gtk.Button(label=tr("Scan again"), css_classes=["pill"])
+        again.connect("clicked", lambda _b: self.scan())
+        if self.scanning:
+            self.status.set_icon_name(None)
+            self.status.set_title(tr("Reading your replays…"))
+            self.status.set_description(tr("This can take a moment the first time."))
+            self.status_actions.append(Gtk.Spinner(spinning=True, width_request=32, height_request=32))
+        elif self.error:
+            self.status.set_icon_name("dialog-error-symbolic")
+            self.status.set_title(tr("Scan failed"))
+            self.status.set_description(self.error)
+            choose.add_css_class("suggested-action")
+            self.status_actions.append(choose)
+            if self.folder:
+                self.status_actions.append(again)
+        elif not self.folder:
+            self.status.set_icon_name("folder-symbolic")
+            self.status.set_title(tr("Where are your replays?"))
+            self.status.set_description(tr("Select the game's “Replays” folder. This tab is built from the "
+                                           "battles recorded there, and nothing leaves your computer."))
+            choose.add_css_class("suggested-action")
+            self.status_actions.append(choose)
+        else:
+            self.status.set_icon_name("document-open-symbolic")
+            self.status.set_title(tr("No battle found yet"))
+            self.status.set_description(tr("No replay with results in {folder}. Play a match, make sure replays "
+                                           "are recorded in the game settings, then scan again.",
+                                           folder=self.folder))
+            again.add_css_class("suggested-action")
+            self.status_actions.append(again)
+            self.status_actions.append(choose)
+        self.stack.set_visible_child_name("empty")
+        return True
+
+    def empty_text(self, battles) -> str:
+        """Pourquoi il n'y a rien à montrer pour le mode choisi."""
+        if self.scanning:
+            return tr("Scanning…")
+        if self.error:
+            return tr("Scan failed") + f" : {self.error}"
+        others = " · ".join(f"{tr(name)} : {count}" for index, name in enumerate(MODES)
+                            if (count := sum(b["mode"] == index for b in battles)))
+        return (tr("No battle in this mode. Battles in other modes: {list}", list=others)
+                if others else tr("No battle with results in these replays."))
+
+    def draw(self):
+        raise NotImplementedError

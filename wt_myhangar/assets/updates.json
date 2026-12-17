@@ -1,0 +1,496 @@
+{
+ "source": "https://docs.google.com/spreadsheets/d/1tLfjD1qd828sre0NWrgO5snCdnZOvCyF4cRG2AQ6EGo (WT spreadsheet by gszabi99, Updates)",
+ "note": "release: public release; devblog: first devblog of the update; announcement: UTC. Add new rows at the end.",
+ "releases": [
+  {
+   "version": "1.27",
+   "name": "",
+   "release": "2013-01-30",
+   "devblog": null,
+   "announcement": null
+  },
+  {
+   "version": "1.29",
+   "name": "",
+   "release": "2013-03-19",
+   "devblog": null,
+   "announcement": null
+  },
+  {
+   "version": "1.31",
+   "name": "",
+   "release": "2013-06-11",
+   "devblog": null,
+   "announcement": "2013-06-10 18:50"
+  },
+  {
+   "version": "1.33",
+   "name": "",
+   "release": "2013-08-07",
+   "devblog": null,
+   "announcement": null
+  },
+  {
+   "version": "1.35",
+   "name": "",
+   "release": "2013-09-26",
+   "devblog": null,
+   "announcement": null
+  },
+  {
+   "version": "1.37",
+   "name": "",
+   "release": "2013-12-18",
+   "devblog": "2013-10-14",
+   "announcement": null
+  },
+  {
+   "version": "1.39",
+   "name": "",
+   "release": "2014-04-15",
+   "devblog": "2014-01-10",
+   "announcement": null
+  },
+  {
+   "version": "1.41",
+   "name": "",
+   "release": "2014-05-15",
+   "devblog": "2014-04-18",
+   "announcement": "2014-05-14 20:27"
+  },
+  {
+   "version": "1.43",
+   "name": "",
+   "release": "2014-10-09",
+   "devblog": "2014-06-05",
+   "announcement": "2014-10-08 18:41"
+  },
+  {
+   "version": "1.45",
+   "name": "Steel Generals",
+   "release": "2014-12-16",
+   "devblog": "2014-10-29",
+   "announcement": "2014-12-15 20:56"
+  },
+  {
+   "version": "1.47",
+   "name": "Big Guns",
+   "release": "2015-02-24",
+   "devblog": "2015-02-02",
+   "announcement": "2015-02-23 22:54"
+  },
+  {
+   "version": "1.49",
+   "name": "Weapons of Victory",
+   "release": "2015-04-30",
+   "devblog": "2015-04-17",
+   "announcement": "2015-04-29 19:31"
+  },
+  {
+   "version": "1.51",
+   "name": "Cold Steel",
+   "release": "2015-06-30",
+   "devblog": "2015-06-16",
+   "announcement": "2015-06-29 21:55"
+  },
+  {
+   "version": "1.53",
+   "name": "Firestorm",
+   "release": "2015-11-05",
+   "devblog": "2015-08-05",
+   "announcement": "2015-11-04 19:07"
+  },
+  {
+   "version": "1.55",
+   "name": "Royal Armour",
+   "release": "2015-12-15",
+   "devblog": "2015-12-03",
+   "announcement": "2015-12-14 23:50"
+  },
+  {
+   "version": "1.57",
+   "name": "Battle March",
+   "release": "2016-03-15",
+   "devblog": "2016-01-26",
+   "announcement": "2016-03-14 22:00"
+  },
+  {
+   "version": "1.59",
+   "name": "Flaming Arrows",
+   "release": "2016-06-09",
+   "devblog": "2016-03-23",
+   "announcement": "2016-06-08 19:07"
+  },
+  {
+   "version": "1.61",
+   "name": "Road to Glory",
+   "release": "2016-08-03",
+   "devblog": "2016-07-06",
+   "announcement": "2016-08-02 20:35"
+  },
+  {
+   "version": "1.63",
+   "name": "Desert Hunters",
+   "release": "2016-09-29",
+   "devblog": "2016-09-02",
+   "announcement": "2016-09-28 18:15"
+  },
+  {
+   "version": "1.65",
+   "name": "Way of the Samurai",
+   "release": "2016-12-20",
+   "devblog": "2016-11-10",
+   "announcement": "2016-12-19 21:02"
+  },
+  {
+   "version": "1.67",
+   "name": "Assault",
+   "release": "2017-03-16",
+   "devblog": "2017-02-14",
+   "announcement": "2017-03-15 21:49"
+  },
+  {
+   "version": "1.69",
+   "name": "Regia Aeronautica",
+   "release": "2017-05-25",
+   "devblog": "2017-05-02",
+   "announcement": "2017-05-24 21:28"
+  },
+  {
+   "version": "1.71",
+   "name": "New E.R.A.",
+   "release": "2017-09-18",
+   "devblog": "2017-08-18",
+   "announcement": "2017-09-18 08:20"
+  },
+  {
+   "version": "1.73",
+   "name": "Vive la France",
+   "release": "2017-11-01",
+   "devblog": "2017-10-11",
+   "announcement": "2017-11-01 07:47"
+  },
+  {
+   "version": "1.75",
+   "name": "La Résistance",
+   "release": "2017-12-19",
+   "devblog": "2017-12-02",
+   "announcement": "2017-12-18 20:26"
+  },
+  {
+   "version": "1.77",
+   "name": "Advancing Storm",
+   "release": "2018-03-14",
+   "devblog": "2018-02-07",
+   "announcement": "2018-03-13 20:05"
+  },
+  {
+   "version": "1.79",
+   "name": "Project X",
+   "release": "2018-06-12",
+   "devblog": "2018-05-11",
+   "announcement": "2018-06-11 20:04"
+  },
+  {
+   "version": "1.81",
+   "name": "The Valkyries",
+   "release": "2018-09-19",
+   "devblog": "2018-08-21",
+   "announcement": "2018-09-18 20:03"
+  },
+  {
+   "version": "1.83",
+   "name": "Masters of the Sea",
+   "release": "2018-10-23",
+   "devblog": "2018-10-09",
+   "announcement": "2018-10-22 20:09"
+  },
+  {
+   "version": "1.85",
+   "name": "Supersonic",
+   "release": "2018-12-17",
+   "devblog": "2018-11-23",
+   "announcement": "2018-12-16 20:15"
+  },
+  {
+   "version": "1.87",
+   "name": "Locked On",
+   "release": "2019-03-12",
+   "devblog": "2019-02-15",
+   "announcement": "2019-03-11 20:50"
+  },
+  {
+   "version": "1.89",
+   "name": "Imperial Navy",
+   "release": "2019-05-29",
+   "devblog": "2019-05-03",
+   "announcement": "2019-05-28 19:03"
+  },
+  {
+   "version": "1.91",
+   "name": "Night Vision",
+   "release": "2019-09-11",
+   "devblog": "2019-08-13",
+   "announcement": "2019-09-10 19:03"
+  },
+  {
+   "version": "1.93",
+   "name": "Shark Attack",
+   "release": "2019-10-29",
+   "devblog": "2019-10-11",
+   "announcement": "2019-10-28 19:07"
+  },
+  {
+   "version": "1.95",
+   "name": "Northern Wind",
+   "release": "2019-12-17",
+   "devblog": "2019-11-28",
+   "announcement": "2019-12-16 20:07"
+  },
+  {
+   "version": "1.97",
+   "name": "Viking Fury",
+   "release": "2020-03-16",
+   "devblog": "2020-02-20",
+   "announcement": "2020-03-15 19:07"
+  },
+  {
+   "version": "1.99",
+   "name": "Starfighters",
+   "release": "2020-05-26",
+   "devblog": "2020-05-05",
+   "announcement": "2020-05-25 19:05"
+  },
+  {
+   "version": "1.101",
+   "name": "Raining Fire",
+   "release": "2020-09-02",
+   "devblog": "2020-08-14",
+   "announcement": "2020-09-01 19:02"
+  },
+  {
+   "version": "2.1",
+   "name": "New Power",
+   "release": "2020-11-17",
+   "devblog": "2020-10-20",
+   "announcement": "2020-11-16 19:55"
+  },
+  {
+   "version": "2.3",
+   "name": "Hot Tracks",
+   "release": "2020-12-18",
+   "devblog": "2020-12-07",
+   "announcement": "2020-12-16 20:03"
+  },
+  {
+   "version": "2.5",
+   "name": "Ixwa Strike",
+   "release": "2021-03-10",
+   "devblog": "2021-02-15",
+   "announcement": "2021-03-09 19:04"
+  },
+  {
+   "version": "2.7",
+   "name": "Red Skies",
+   "release": "2021-06-02",
+   "devblog": "2021-05-12",
+   "announcement": "2021-06-01 20:02"
+  },
+  {
+   "version": "2.9",
+   "name": "Direct Hit",
+   "release": "2021-09-07",
+   "devblog": "2021-08-18",
+   "announcement": "2021-09-06 19:05"
+  },
+  {
+   "version": "2.11",
+   "name": "Ground Breaking",
+   "release": "2021-10-28",
+   "devblog": "2021-10-08",
+   "announcement": "2021-10-27 19:03"
+  },
+  {
+   "version": "2.13",
+   "name": "Winged Lions",
+   "release": "2021-12-14",
+   "devblog": "2021-11-30",
+   "announcement": "2021-12-13 19:05"
+  },
+  {
+   "version": "2.15",
+   "name": "Wind of Change",
+   "release": "2022-03-24",
+   "devblog": "2022-02-18",
+   "announcement": "2022-03-23 20:35"
+  },
+  {
+   "version": "2.17",
+   "name": "Danger Zone",
+   "release": "2022-06-15",
+   "devblog": "2022-05-18",
+   "announcement": "2022-06-14 19:01"
+  },
+  {
+   "version": "2.19",
+   "name": "Drone Age",
+   "release": "2022-09-14",
+   "devblog": "2022-08-16",
+   "announcement": "2022-09-13 19:04"
+  },
+  {
+   "version": "2.21",
+   "name": "Fire and Ice",
+   "release": "2022-10-26",
+   "devblog": "2022-10-12",
+   "announcement": "2022-10-25 19:00"
+  },
+  {
+   "version": "2.23",
+   "name": "Apex Predators",
+   "release": "2022-12-20",
+   "devblog": "2022-11-29",
+   "announcement": "2022-12-19 19:02"
+  },
+  {
+   "version": "2.25",
+   "name": "Sky Guardians",
+   "release": "2023-03-07",
+   "devblog": "2023-02-10",
+   "announcement": "2023-03-06 19:02"
+  },
+  {
+   "version": "2.27",
+   "name": "La Royale",
+   "release": "2023-06-14",
+   "devblog": "2023-04-21",
+   "announcement": "2023-06-13 21:01"
+  },
+  {
+   "version": "2.29",
+   "name": "Sons of Attila",
+   "release": "2023-09-19",
+   "devblog": "2023-08-21",
+   "announcement": "2023-09-18 19:03"
+  },
+  {
+   "version": "2.31",
+   "name": "Kings of Battle",
+   "release": "2023-10-31",
+   "devblog": "2023-10-13",
+   "announcement": "2023-10-30 19:02"
+  },
+  {
+   "version": "2.33",
+   "name": "Air Superiority",
+   "release": "2023-12-14",
+   "devblog": "2023-12-01",
+   "announcement": "2023-12-13 19:02"
+  },
+  {
+   "version": "2.35",
+   "name": "Alpha Strike",
+   "release": "2024-03-13",
+   "devblog": "2024-02-22",
+   "announcement": "2024-03-12 19:06"
+  },
+  {
+   "version": "2.37",
+   "name": "Seek & Destroy",
+   "release": "2024-06-19",
+   "devblog": "2024-05-24",
+   "announcement": "2024-06-18 19:01"
+  },
+  {
+   "version": "2.39",
+   "name": "Dance of Dragons",
+   "release": "2024-09-10",
+   "devblog": "2024-08-22",
+   "announcement": "2024-09-09 19:02"
+  },
+  {
+   "version": "2.41",
+   "name": "Firebirds",
+   "release": "2024-11-19",
+   "devblog": "2024-10-15",
+   "announcement": "2024-11-18 19:04"
+  },
+  {
+   "version": "2.43",
+   "name": "Storm Warning",
+   "release": "2024-12-16",
+   "devblog": "2024-12-05",
+   "announcement": "2024-12-15 20:05"
+  },
+  {
+   "version": "2.45",
+   "name": "Hornet's Sting",
+   "release": "2025-03-18",
+   "devblog": "2025-02-20",
+   "announcement": "2025-03-17 19:03"
+  },
+  {
+   "version": "2.47",
+   "name": "Leviathans",
+   "release": "2025-06-25",
+   "devblog": "2025-05-19",
+   "announcement": "2025-06-24 19:02"
+  },
+  {
+   "version": "2.49",
+   "name": "Tusk Force",
+   "release": "2025-09-23",
+   "devblog": "2025-08-20",
+   "announcement": "2025-09-22 17:01"
+  },
+  {
+   "version": "2.51",
+   "name": "Spearhead",
+   "release": "2025-11-11",
+   "devblog": "2025-10-15",
+   "announcement": "2025-11-10 16:03"
+  },
+  {
+   "version": "2.53",
+   "name": "Line of Contact",
+   "release": "2025-12-16",
+   "devblog": "2025-11-27",
+   "announcement": "2025-12-15 17:25"
+  },
+  {
+   "version": "2.55",
+   "name": "Ninth Wave",
+   "release": "2026-03-18",
+   "devblog": "2026-02-18",
+   "announcement": "2026-03-16 17:05"
+  },
+  {
+   "version": "2.57",
+   "name": "Heavy Cavalry",
+   "release": "2026-06-24",
+   "devblog": "2026-05-15",
+   "announcement": "2026-06-23 17:04"
+  },
+  {
+   "version": "2.59",
+   "name": "Sky Odyssey",
+   "release": "2026-09-16",
+   "devblog": "2026-08-20",
+   "announcement": "2026-09-15 19:04"
+  },
+  {
+   "version": "2.61",
+   "name": "Eagle's Shadow",
+   "release": "2026-11-11",
+   "devblog": "2026-10-19",
+   "announcement": "2026-11-10 17:14"
+  },
+  {
+   "version": "2.63",
+   "name": "Spectre 35",
+   "release": "2026-12-16",
+   "devblog": "2026-11-27",
+   "announcement": null
+  }
+ ]
+}

@@ -1,0 +1,222 @@
+"""Statistiques du joueur tirées de ses replays : par mode, par nation et dans le temps."""
+import math
+
+from ..core import career, matchmaking
+from ..gamedata import MODES, NATIONS
+from ..i18n import N_, options, tr
+from .gi_setup import Gtk
+from .replay_page import ReplayPage
+from .widgets import Combo, Rows, Tiles, action_row, fmt
+
+BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
+
+WINDOW = 20
+
+
+def percent(value) -> str:
+    return "—" if value is None else f"{value:.0f} %"
+
+
+def ratio(value) -> str:
+    return "—" if value is None else f"{value:.2f}"
+
+
+def line(part: dict) -> str:
+    return " · ".join((tr("battles: {n}", n=part["battles"]),
+                       tr("win rate {rate}", rate=percent(part["win_rate"])), f"K/D {ratio(part['kd'])}"))
+
+
+class Chart(Gtk.DrawingArea):
+    """Courbe d'une valeur dans le temps ; une valeur absente interrompt le trait.
+
+    Le trait suit la couleur d'accent du système, et le survol affiche la valeur du point le plus proche."""
+
+    LEFT, RIGHT, TOP, BOTTOM = 52, 14, 14, 26
+
+    def __init__(self):
+        super().__init__(height_request=190, hexpand=True, css_classes=["card"])
+        self.points, self.top, self.text, self.hover = [], 1, str, None
+        self.set_draw_func(self.draw)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", lambda _c, x, _y: self.set_hover(self.nearest(x)))
+        motion.connect("leave", lambda _c: self.set_hover(None))
+        self.add_controller(motion)
+
+    def fill(self, points, top, text):
+        self.points, self.top, self.text, self.hover = points, top, text, None
+        self.set_tooltip_text(None)
+        self.queue_draw()
+
+    def accent(self):
+        found, color = self.get_style_context().lookup_color("accent_bg_color")
+        if found:
+            return color.red, color.green, color.blue
+        return 0.21, 0.52, 0.89
+
+    def x_of(self, index, width):
+        count = len(self.points)
+        return self.LEFT + (width - self.RIGHT - self.LEFT) * (index / (count - 1) if count > 1 else 0.5)
+
+    def nearest(self, x):
+        width = self.get_width()
+        known = [i for i, (_t, value) in enumerate(self.points) if value is not None]
+        return min(known, key=lambda i: abs(self.x_of(i, width) - x)) if known else None
+
+    def set_hover(self, index):
+        if index == self.hover:
+            return
+        self.hover = index
+        if index is None:
+            self.set_tooltip_text(None)
+        else:
+            when, value = self.points[index]
+            self.set_tooltip_text(f"{career.day(when).strftime(tr('%d/%m/%Y'))}\n{self.text(value)}")
+        self.queue_draw()
+
+    def draw(self, _area, cr, width, height):
+        if not self.points:
+            return
+        ink = self.get_color()
+        red, green, blue = self.accent()
+        left, right, top, bottom = self.LEFT, width - self.RIGHT, self.TOP, height - self.BOTTOM
+
+        def label(x, y, text, align=0.0):
+            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.65)
+            cr.set_font_size(11)
+            cr.move_to(x - cr.text_extents(text).width * align, y)
+            cr.show_text(text)
+
+        cr.set_line_width(1)
+        for share in (0, 0.5, 1):
+            y = bottom - share * (bottom - top)
+            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.15)
+            cr.move_to(left, y)
+            cr.line_to(right, y)
+            cr.stroke()
+            label(left - 8, y + 4, self.text(share * self.top), 1.0)
+        count = len(self.points)
+
+        def place(index, value):
+            return self.x_of(index, width), bottom - min(value / self.top, 1) * (bottom - top)
+
+        # Zone légère sous chaque tronçon continu, puis le trait.
+        segments, current = [], []
+        for index, (_time, value) in enumerate(self.points):
+            if value is None:
+                if current:
+                    segments.append(current)
+                current = []
+            else:
+                current.append(place(index, value))
+        if current:
+            segments.append(current)
+        for segment in segments:
+            if len(segment) > 1:
+                cr.move_to(segment[0][0], bottom)
+                for x, y in segment:
+                    cr.line_to(x, y)
+                cr.line_to(segment[-1][0], bottom)
+                cr.close_path()
+                cr.set_source_rgba(red, green, blue, 0.14)
+                cr.fill()
+        cr.set_source_rgb(red, green, blue)
+        cr.set_line_width(2)
+        cr.set_line_join(1)
+        for segment in segments:
+            for n, (x, y) in enumerate(segment):
+                (cr.line_to if n else cr.move_to)(x, y)
+            cr.stroke()
+        if count <= 40:
+            for index, (_time, value) in enumerate(self.points):
+                if value is not None:
+                    cr.arc(*place(index, value), 3, 0, 2 * math.pi)
+                    cr.fill()
+        if self.hover is not None and self.points[self.hover][1] is not None:
+            x, y = place(self.hover, self.points[self.hover][1])
+            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.35)
+            cr.set_line_width(1)
+            cr.move_to(x, top)
+            cr.line_to(x, bottom)
+            cr.stroke()
+            cr.set_source_rgb(red, green, blue)
+            cr.arc(x, y, 5, 0, 2 * math.pi)
+            cr.fill()
+        dates = [career.day(self.points[i][0]).strftime(tr("%d/%m/%Y")) for i in (0, -1)]
+        label(left, height - 8, dates[0])
+        label(right, height - 8, dates[1], 1.0)
+
+
+class CareerPage(ReplayPage):
+    title = N_("Statistics")
+    icon = "dialog-information-symbolic"
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        self.branch = Combo(tr("Branch"), [("", tr("All")), *options(BRANCHES)], "", lambda _k: self.draw())
+        self.period = Combo(tr("Period"), [("all", tr("All time")), ("7", tr("Last 7 days")),
+                                           ("30", tr("Last 30 days")), ("90", tr("Last 90 days"))],
+                            "all", lambda _k: self.draw())
+        self.add(tr("My account"), self.folder_row, self.account, self.branch, self.period,
+                 description=tr("Computed only from the replays kept on this computer; "
+                                "it is not your official profile."))
+        self.tiles = Tiles()
+        self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
+        self.add(tr("Overview"), self.note, self.tiles)
+        self.modes_rows, self.nations, self.vehicles = Rows(), Rows(), Rows()
+        self.order = Combo(tr("Sort by"), [("played", tr("Most played")), ("losses", tr("Most losses")),
+                                           ("worst", tr("Lowest win rate")), ("best", tr("Best win rate")),
+                                           ("kd", tr("Best K/D"))], "losses", lambda _k: self.draw())
+        self.win_chart, self.kd_chart = Chart(), Chart()
+        self.details = [
+            self.add(tr("By game mode"), self.modes_rows),
+            self.add(tr("By nation"), self.nations),
+            self.add(tr("By vehicle"), self.order, self.vehicles,
+                     description=tr("A battle counts for every vehicle you took into it. Rankings by rate or K/D "
+                                    "need at least {n} battles.", n=career.MIN_FOR_RANKING)),
+            self.add(tr("Win rate over time"), self.win_chart,
+                     description=tr("Moving average over the last {n} battles", n=WINDOW)),
+            self.add(tr("K/D over time"), self.kd_chart)]
+
+    def draw_vehicles(self, shown):
+        data = self.ctx.data
+        rows = []
+        for part in career.ranked(career.by_vehicle(shown, data.vehicles if data else None), self.order.key)[:30]:
+            vehicle = data.vehicles[part["id"]]
+            tone = ("success" if part["win_rate"] >= 60 else "error" if part["win_rate"] <= 40 else "") \
+                if part["win_rate"] is not None and part["battles"] >= career.MIN_FOR_RANKING else ""
+            rate = Gtk.Label(label=percent(part["win_rate"]), css_classes=["numeric", "heading", *([tone] if tone else [])])
+            rows.append(action_row(vehicle.name, line(part) + " · " + tr("losses: {n}", n=part["losses"]),
+                                   rate, vehicle=vehicle))
+        self.vehicles.fill(rows, tr("No vehicle matches yet."))
+
+    def draw(self):
+        self.draw_folder()
+        battles = self.account_battles()
+        if self.show_empty(battles):
+            return
+        if self.branch.key and self.ctx.data:
+            battles = [b for b in battles if matchmaking.branch_of(self.ctx.data, b["vehicles"]) == self.branch.key]
+        battles = career.in_period(battles, career.PERIODS[self.period.key or "all"])
+        shown = [b for b in battles if b["mode"] == self.ctx.mode]
+        for group in self.details[1:]:
+            group.set_visible(bool(shown))
+        self.details[0].set_visible(bool(battles))
+        self.tiles.set_visible(bool(shown))
+        self.note.set_visible(not shown)
+        if not shown:
+            self.note.set_label(self.empty_text(battles))
+        self.modes_rows.fill(action_row(tr(MODES[mode]), line(part)) for mode, part in career.by_mode(battles))
+        if not shown:
+            return
+        total = matchmaking.summary(shown)
+        self.tiles.fill([(tr("battles"), fmt(total["battles"])), (tr("win rate"), percent(total["win_rate"])),
+                         (tr("kills / deaths"), ratio(total["kd"])),
+                         (tr("kills per battle"), f"{total['kills']:.1f}"),
+                         (tr("average score"), fmt(total["score"]))])
+        self.nations.fill(action_row(tr(NATIONS.get(nation, nation)), line(part))
+                          for nation, part in career.by_nation(shown))
+        self.draw_vehicles(shown)
+        points = career.evolution(shown, WINDOW)
+        self.win_chart.fill([(t, w) for t, w, _kd in points], 100, lambda v: f"{v:.0f} %")
+        highest = max((kd for _t, _w, kd in points if kd is not None), default=1)
+        self.kd_chart.fill([(t, kd) for t, _w, kd in points], max(1, math.ceil(highest)), lambda v: f"{v:.1f}")

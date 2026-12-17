@@ -1,0 +1,11 @@
+#!/bin/sh
+# Launcher for My Hangar: uses the first Python that has PyGObject.
+export GSK_RENDERER="${GSK_RENDERER:-gl}"
+export PYTHONPATH="@DATADIR@${PYTHONPATH:+:$PYTHONPATH}"
+for py in python3 /usr/bin/python3 /usr/bin/python3.[0-9]*; do
+    if "$py" -c 'from gi.repository import GLib' 2>/dev/null; then
+        exec "$py" -m wt_myhangar "$@"
+    fi
+done
+echo "PyGObject not found: see the Installation section of README.md" >&2
+exit 1

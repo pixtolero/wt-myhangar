@@ -1,0 +1,171 @@
+# Changelog
+
+All notable changes to My Hangar are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/) while the project is below 1.0
+(minor versions may add features and change behaviour).
+
+## [0.8.5] - 2026-12-17
+
+### Fixed
+- Bombing Calculator: the "My sortie" group is now "My aircraft" (the English
+  label looked like a French word); translations updated.
+- Removed an unused data file whose description was written in French.
+- Translation audit: no French text remains in the English interface or in the
+  Italian, German, Spanish and Russian catalogs.
+
+## [0.8.4] - 2026-12-17
+
+### Changed
+- Update 2.63 "Spectre 35" is recorded as released (16 December 2026, assumed
+  from the usual Wednesday release day) in `assets/updates.json`. The
+  Predictions tab now estimates 2.65 to 2.73.
+
+## [0.8.3] - 2026-12-17
+
+### Added
+- Statistics: **Period** filter (all time, last 7, 30 or 90 days) applied to the
+  whole page.
+- Statistics: **By vehicle** group with battles, win rate, K/D and losses, and
+  sorting by most played, most losses, lowest or best win rate, or best K/D.
+  Rankings by rate or K/D need at least 3 battles. A battle counts for every
+  vehicle taken into it, because replays do not say which one was used.
+- **Backup**: main menu entries *Export my data…* and *Import my data…* save and
+  restore the garage, lineups, trackers and calculation settings in one JSON
+  file, with an Undo toast after an import. Language, accent colour and
+  notification settings stay local.
+
+## [0.8.2] - 2026-12-17
+
+### Added
+- Comparator: **Difference (B − A)** column, green when B is better, red when it
+  is worse, grey when there is no better direction.
+- Comparator: **Copy as text** (aligned table in a code block, ready for Discord
+  or a forum) and **Save as image…** (PNG at twice the screen size).
+
+### Fixed
+- Differences are computed from the displayed (rounded) values, so a table no
+  longer shows "=" next to 14 and 15.
+
+## [0.8.1] - 2026-12-17
+
+### Added
+- **Notifications**: the app checks the official news 8 seconds after start and
+  every 30 minutes. A badge on the Predictions tab counts unseen items, and a
+  desktop notification is sent when the window is in the background.
+- Notification and toast when a news item moves the estimated date of the next
+  update. The first run does not flag existing history.
+- Preferences: **Desktop notifications** switch.
+
+## [0.8.0] - 2026-12-17
+
+### Added
+- War Thunder orange accent colour, with light and dark variants.
+- Preferences: **Accent colour** (War Thunder orange or system).
+
+## [0.7.9] - 2026-12-17
+
+### Changed
+- Statistics charts follow the accent colour and the light or dark theme, with a
+  light area under the curve, a hover guide and a tooltip showing the date and
+  value. Gaps in the data now break the line.
+
+## [0.7.8] - 2026-12-17
+
+### Added
+- Toasts with **Undo** after removing a vehicle from the garage, a lineup or a
+  tracker; confirmation toasts after saving a lineup, adding vehicles from
+  replays and copying a squad announcement.
+
+### Changed
+- About dialog uses `Adw.AboutDialog` on libadwaita 1.5 and later (MIT licence
+  shown), with a fallback to the older window.
+
+## [0.7.7] - 2026-12-16
+
+### Changed
+- Adaptive layout: the window no longer reserves the width of the widest tab,
+  and the minimum width is 400 px. Comparator columns stack, Planner and Farming
+  rows and the Grind tree filters wrap, progress bars are narrower.
+- The refresh button is hidden in the narrow layout; **Refresh data** is in the
+  main menu (Ctrl+R or F5).
+
+## [0.7.6] - 2026-12-16
+
+### Added
+- Sidebar grouped into **Progression**, **Analysis**, **Community** and
+  **Tools**, with tab search (magnifier button or Ctrl+F; Enter opens the first
+  match).
+
+## [0.7.5] - 2026-12-16
+
+### Added
+- Welcome pages for Statistics and Matchmaking when no battle has been read:
+  no folder, empty folder, scan error and reading in progress, each with the
+  relevant action.
+
+### Fixed
+- A widget was attached to two parents, which produced GTK warnings.
+
+## [0.7.4] - 2026-12-16
+
+### Added
+- Predictions: a "Want more details?" entry linking to the author's other
+  project, WT Datamines Auto Analyzer.
+
+## [0.7.3] - 2026-12-16
+
+### Added
+- New application icon (hangar with an aircraft) and a symbolic variant, shipped
+  inside the package so it shows even without installing.
+- `Makefile` for a system-wide install (`PREFIX`, `DESTDIR`, `uninstall`,
+  `test`), a launcher script, a complete `.desktop` file with translated
+  comments, and the MIT `LICENSE`.
+
+### Changed
+- README rewritten in English, with a courtesy note about the data sources.
+
+## [0.7.2] - 2026-12-16
+
+### Added
+- **Roster** tab: suggests a lineup from a nation, branch, top BR and number of
+  slots, using owned vehicles first (optionally tree vehicles you do not own),
+  with a maximum spread of 1.0 BR. Lineups can be named, saved, listed and
+  deleted.
+
+## [0.7.1] - 2026-12
+
+### Added
+- Statistics: filter by branch (ground, naval, aviation).
+
+## [0.7.0] - 2026-12
+
+### Added
+- Predictions rebuilt on our own data: release windows for the five yearly
+  major updates (March, June, September, November, December) computed from
+  `assets/updates.json`, plus official news kept in `assets/news.json` and
+  refreshed from warthunder.com (`tools/update_news.py`).
+- Grind: enter the RP already earned on the target vehicle.
+- Matchmaking: colours from green (top of the match) to red (full uptier).
+- Planner: own JSON data with Battle Pass Season XXV "Steel Fury".
+- BR HeatMap: daily Thunderskill data from wt-data-project.
+- Meta Rating: credit and licence links for WT META Center.
+- New tabs: Statistics (from replays), Comparator (with penetration
+  calculator) and Squad finder (announcement to copy).
+
+### Removed
+- Distance calculator and Maps tabs.
+
+## Earlier versions (0.1 to 0.6)
+
+### Added
+- Libadwaita application with the tabs Grind, Planner, Farming, Squadron
+  vehicles, Meta Rating, BR HeatMap, Bombing Calculator and Predictions.
+- Vehicle tree with thumbnails from the War Thunder Vehicles API; owned
+  vehicles imported from `.wrpl` replays.
+- Matchmaking tab showing the BR delta from your replays.
+- English by default with French, Italian, German, Spanish and Russian
+  translations (Preferences).
+
+### Fixed
+- Freezes, truncated vehicle tree and a crash on the squadron card.
