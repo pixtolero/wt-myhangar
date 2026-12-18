@@ -5,19 +5,13 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
-## [0.8.6] - 2026-12-17
+## [0.8.7] - 2026-12-18
 
 ### Added
+- Planner: New Year's Action Movie event (18 Dec 2026 to 7 Jan 2027, 10 marks).
 - GitHub Actions workflow `CI`: runs the unit tests (with and without a display) and a
   Debian package build on every push to `main` and every pull request.
 - README: screenshots of the 15 views (`docs/screenshots/`).
-- Planner: New Year's Action Movie event (18 Dec 2026 to 7 Jan 2027, 10 marks).
-- GitHub Actions workflow `Release`: on a `v*` tag it runs the tests, builds a
-  Debian/Ubuntu `.deb`, a Fedora `.rpm`, an Arch Linux package and a Flatpak
-  bundle, checks the Nix flake, then publishes a GitHub release with notes taken from this file.
-- Packaging files: `packaging/build-deb.sh`, `wt-myhangar.spec`, `PKGBUILD`,
-  `package.nix`, the Flatpak manifest and `flake.nix`.
-- `make COMPILE=no` skips byte-compiled files (used by the packages).
 
 ### Changed
 - Planner: events and battle passes are now read from `planner.json` in the project
@@ -26,6 +20,18 @@ All notable changes to My Hangar are listed here. The format follows
 
 ### Fixed
 - RPM build: the spec file had an unclosed macro on its first line, which made `rpmbuild` fail.
+
+## [0.8.6] - 2026-12-17
+
+### Added
+- GitHub Actions workflow `Release`: on a `v*` tag it runs the tests, builds a
+  Debian/Ubuntu `.deb`, a Fedora `.rpm`, an Arch Linux package and a Flatpak
+  bundle, checks the Nix flake, then publishes a GitHub release with notes taken from this file.
+- Packaging files: `packaging/build-deb.sh`, `wt-myhangar.spec`, `PKGBUILD`,
+  `package.nix`, the Flatpak manifest and `flake.nix`.
+- `make COMPILE=no` skips byte-compiled files (used by the packages).
+
+### Fixed
 - The unit tests crashed (segmentation fault) on machines with GTK but no display, such
   as the CI runner; the interface test is now skipped without a display.
 

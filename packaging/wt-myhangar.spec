@@ -1,4 +1,4 @@
-%{!?ver:%global ver 0.8.6}
+%{!?ver:%global ver 0.8.7}
 %global debug_package %{nil}
 
 Name:           wt-myhangar
@@ -40,5 +40,8 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} COMPILE=no
 %{_datadir}/licenses/%{name}
 
 %changelog
+* Fri Dec 18 2026 pixtolero <pixtolero@users.noreply.github.com> - 0.8.7-1
+- Release 0.8.7 (see CHANGELOG.md)
+
 * Thu Dec 17 2026 pixtolero <pixtolero@users.noreply.github.com> - 0.8.6-1
 - Packaged for release (see CHANGELOG.md)
