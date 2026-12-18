@@ -2,9 +2,10 @@
 import unittest
 
 try:
-    from wt_myhangar.ui.gi_setup import Gtk
+    from wt_myhangar.ui.gi_setup import Gdk, Gtk
     from wt_myhangar.ui.widgets import Combo
-    DISPLAY = Gtk.init_check()
+    # init_check() peut réussir sans écran : on exige un affichage réel avant de créer des widgets.
+    DISPLAY = bool(Gtk.init_check()) and Gdk.Display.get_default() is not None
 except (ImportError, ValueError):
     DISPLAY = False
 

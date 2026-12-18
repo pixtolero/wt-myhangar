@@ -15,6 +15,10 @@ All notable changes to My Hangar are listed here. The format follows
   `package.nix`, the Flatpak manifest and `flake.nix`.
 - `make COMPILE=no` skips byte-compiled files (used by the packages).
 
+### Fixed
+- The unit tests crashed (segmentation fault) on machines with GTK but no display, such
+  as the CI runner; the interface test is now skipped without a display.
+
 ### Removed
 - The README note about contacting the data authors before publishing.
 
