@@ -1,4 +1,8 @@
-# My Hangar (`wt-myhangar`)
+<p align="center">
+  <img src="wt_myhangar/assets/icons/hicolor/scalable/apps/io.github.wt_myhangar.MyHangar.svg" alt="My Hangar icon" width="128" height="128">
+</p>
+
+<h1 align="center">My Hangar (<code>wt-myhangar</code>)</h1>
 
 An **unofficial** War Thunder companion built with GTK 4 / libadwaita (Python).
 Not affiliated with Gaijin Entertainment. Licensed under the [MIT License](LICENSE).
