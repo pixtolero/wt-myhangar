@@ -57,11 +57,13 @@ def forecast(tracker: dict, today: dt.date) -> Forecast:
                     battles_day, battles_day * minutes, expected, feasible, status)
 
 
-def load_entries(bundled, custom) -> list:
-    """Fichiers de données du planificateur : le fichier de l'utilisateur complète ou remplace (par id)."""
+def load_entries(*sources) -> list:
+    """Sources par ordre de priorité croissante (fichier fourni, dépôt en ligne, fichier de l'utilisateur) :
+    une entrée plus prioritaire remplace celle de même id."""
     merged = {}
-    for source in (bundled, custom):
-        for entry in (source or {}).get("entries", []):
+    for source in sources:
+        entries = source.get("entries") if isinstance(source, dict) else None
+        for entry in entries if isinstance(entries, list) else []:
             if isinstance(entry, dict) and entry.get("name") and entry.get("id"):
                 merged[entry["id"]] = entry
     return list(merged.values())

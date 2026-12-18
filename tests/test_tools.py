@@ -53,6 +53,10 @@ class PlannerDataTest(unittest.TestCase):
         entries = planner.load_entries(bundled, {"entries": [{"id": "bp-25", "name": "Mine"}, {"id": "x"}]})
         self.assertEqual([e["name"] for e in entries if e["id"] == "bp-25"], ["Mine"])
         self.assertNotIn("x", [e["id"] for e in entries])
+        online = {"entries": [{"id": "new", "name": "Online event"}, {"id": "bp-25", "name": "Online"}, "junk"]}
+        merged = planner.load_entries(bundled, online, None, {"entries": [{"id": "bp-25", "name": "Mine"}]}, "garbage")
+        self.assertEqual({e["id"]: e["name"] for e in merged}["new"], "Online event")
+        self.assertEqual({e["id"]: e["name"] for e in merged}["bp-25"], "Mine")
         season = next(e for e in planner.load_entries(bundled, None) if e["id"] == "bp-25")
         self.assertEqual(season["target"], 1500)
         self.assertLess(planner.parse_date(season["start"]), planner.parse_date(season["end"]))

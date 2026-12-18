@@ -17,6 +17,11 @@ All notable changes to My Hangar are listed here. The format follows
   `package.nix`, the Flatpak manifest and `flake.nix`.
 - `make COMPILE=no` skips byte-compiled files (used by the packages).
 
+### Changed
+- Planner: events and battle passes are now read from `planner.json` in the project
+  repository (cached for an hour, the bundled copy is the offline fallback), so new events
+  appear without updating the app. Your own `planner.json` still has the last word.
+
 ### Fixed
 - RPM build: the spec file had an unclosed macro on its first line, which made `rpmbuild` fail.
 - The unit tests crashed (segmentation fault) on machines with GTK but no display, such

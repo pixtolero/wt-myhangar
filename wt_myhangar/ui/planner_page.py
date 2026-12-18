@@ -1,11 +1,12 @@
 import datetime as dt
 import json
 
-from ..config import ASSETS_DIR, DATA_DIR
+from .. import net
+from ..config import ASSETS_DIR, DATA_DIR, PLANNER_URL
 from ..core import planner
 from ..i18n import N_, tr
 from .gi_setup import Adw, Gtk
-from .widgets import Page, Rows, action_row, fmt, spin
+from .widgets import Page, Rows, action_row, fmt, run_async, spin
 
 LABELS = {"done": N_("Goal reached"), "ahead": N_("Ahead of schedule"), "behind": N_("Behind schedule"),
           "late": N_("Out of reach at this pace"), "open": N_("In progress")}
@@ -28,8 +29,9 @@ class PlannerPage(Page):
         self.add(tr("My trackers"), self.trackers, buttons)
         self.events = Rows()
         self.add(tr("Current events"), self.events,
-                 description=tr("From the planner.json files: the one bundled with the app, plus your own in the data folder."))
+                 description=tr("From planner.json: bundled with the app, kept up to date from the project repository, plus your own file in the data folder."))
         self.loaded = False
+        self.remote = None
         self.draw()
 
     def add_tracker(self, kind, entry=None):
@@ -126,6 +128,23 @@ class PlannerPage(Page):
         return row
 
     def refresh(self):
+        self.draw_events()
+        run_async(self.fetch_remote, self.remote_loaded)
+
+    @staticmethod
+    def fetch_remote():
+        """Liste en ligne (dépôt du projet) ; hors ligne, le cache disque ou rien."""
+        try:
+            return net.fetch_json(PLANNER_URL, net.HOUR)
+        except (net.Unavailable, ValueError):
+            return None
+
+    def remote_loaded(self, data):
+        if data != self.remote:
+            self.remote = data
+            self.draw_events()
+
+    def draw_events(self):
         def read(path):
             try:
                 return json.loads(path.read_text(encoding="utf-8"))
@@ -134,7 +153,7 @@ class PlannerPage(Page):
 
         today = dt.date.today()
         rows = []
-        for entry in planner.load_entries(read(ASSETS_DIR / "planner.json"), read(DATA_DIR / "planner.json")):
+        for entry in planner.load_entries(read(ASSETS_DIR / "planner.json"), self.remote, read(DATA_DIR / "planner.json")):
             end = planner.parse_date(entry.get("end"))
             if end and end < today:
                 continue

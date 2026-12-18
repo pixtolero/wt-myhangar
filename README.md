@@ -135,6 +135,11 @@ or `Fatal Python error`).
   against the live site). `tools/import_updates.py` regenerates `updates.json`
   from a CSV export of the spreadsheet.
 
+- **Planner**: the list of events comes from `wt_myhangar/assets/planner.json` in this
+  repository (read online, cached for an hour, the copy bundled with the app is the offline
+  fallback). To add an event, edit that file on GitHub: no new release is needed.
+  A `planner.json` in your data folder overrides entries by `id`.
+
 ## Data sources
 
 | Source | Used for | Licence |

@@ -110,7 +110,7 @@
  "Filters": "Filtres",
  "Five major updates a year (March, June, September, November, December). Estimated from the dates of past years, not an official announcement.": "Cinq mises à jour majeures par an (mars, juin, septembre, novembre, décembre). Estimation d'après les dates des années passées, pas une annonce officielle.",
  "France": "France",
- "From the planner.json files: the one bundled with the app, plus your own in the data folder.": "Issu des fichiers planner.json : celui fourni avec l'application, plus le vôtre dans le dossier de données.",
+ "From planner.json: bundled with the app, kept up to date from the project repository, plus your own file in the data folder.": "Issu de planner.json : fourni avec l'application, tenu à jour depuis le dépôt du projet, plus votre propre fichier dans le dossier de données.",
  "From warthunder.com, kept in our own file": "Depuis warthunder.com, conservé dans notre propre fichier",
  "Full uptier (+1.0 or more)": "Uptier complet (+1.0 ou plus)",
  "Game mode": "Mode de jeu",

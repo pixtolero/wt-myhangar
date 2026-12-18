@@ -17,5 +17,8 @@ BOMBING = f"{RAW}/PablitoEssasito/wt-bombing-calculator/main/src/data"
 DAILY = f"{RAW}/ControlNet/wt-data-project.data/master/ts"
 THUMBS = os.environ.get("WT_MYHANGAR_THUMBS") or "https://wtvehiclesapi.duckdns.org/assets/techtrees"
 
+# Events and battle passes for the Planner: read from the repository, so they can be added without a new release.
+PLANNER_URL = f"{RAW}/pixtolero/wt-myhangar/main/wt_myhangar/assets/planner.json"
+
 # Another project by the author, advertised in the Predictions tab.
 ANALYZER_URL = "https://github.com/pixtolero/wt-datamines-auto-analyzer"
