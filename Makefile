@@ -25,10 +25,10 @@ COMPILE ?= yes
 all help:
 	@echo "Targets: install, uninstall, test"
 	@echo "Variables: PREFIX=$(PREFIX)  DESTDIR=$(DESTDIR)"
-	@echo "Runtime needs: Python 3.10+, PyGObject, GTK 4.12+, libadwaita 1.4+ (see README.md)"
+	@echo "Runtime needs: Python 3.10+, PyGObject, GTK 4.12+, libadwaita 1.5+ (see README.md)"
 
 install:
-	install -d $(LIBDIR) $(BINDIR) $(DATADIR)/applications \
+	install -d $(LIBDIR) $(BINDIR) $(DATADIR)/applications $(DATADIR)/metainfo \
 		$(ICONDIR)/scalable/apps $(ICONDIR)/symbolic/apps \
 		$(DATADIR)/licenses/$(NAME)
 	cp -r wt_myhangar $(LIBDIR)/
@@ -38,6 +38,7 @@ install:
 	sed 's|@DATADIR@|$(PREFIX)/share/$(NAME)|' data/$(NAME).in > $(BINDIR)/$(NAME)
 	chmod 755 $(BINDIR)/$(NAME)
 	install -m 644 data/$(APP_ID).desktop $(DATADIR)/applications/
+	install -m 644 data/$(APP_ID).metainfo.xml $(DATADIR)/metainfo/
 	install -m 644 $(ICONSRC)/scalable/apps/$(APP_ID).svg $(ICONDIR)/scalable/apps/
 	install -m 644 $(ICONSRC)/symbolic/apps/$(APP_ID)-symbolic.svg $(ICONDIR)/symbolic/apps/
 	install -m 644 LICENSE $(DATADIR)/licenses/$(NAME)/LICENSE
@@ -54,6 +55,7 @@ endif
 uninstall:
 	rm -rf $(LIBDIR) $(DATADIR)/licenses/$(NAME)
 	rm -f $(BINDIR)/$(NAME) $(DATADIR)/applications/$(APP_ID).desktop \
+		$(DATADIR)/metainfo/$(APP_ID).metainfo.xml \
 		$(ICONDIR)/scalable/apps/$(APP_ID).svg \
 		$(ICONDIR)/symbolic/apps/$(APP_ID)-symbolic.svg
 ifeq ($(DESTDIR),)

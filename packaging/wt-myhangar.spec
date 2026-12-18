@@ -35,6 +35,7 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} COMPILE=no
 %{_bindir}/wt-myhangar
 %{_datadir}/wt-myhangar
 %{_datadir}/applications/io.github.wt_myhangar.MyHangar.desktop
+%{_datadir}/metainfo/io.github.wt_myhangar.MyHangar.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.wt_myhangar.MyHangar.svg
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.wt_myhangar.MyHangar-symbolic.svg
 %{_datadir}/licenses/%{name}

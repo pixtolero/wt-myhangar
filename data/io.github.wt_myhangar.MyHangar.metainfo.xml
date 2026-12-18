@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.wt_myhangar.MyHangar</id>
+  <name>My Hangar</name>
+  <summary>Unofficial companion for War Thunder</summary>
+  <developer id="io.github.pixtolero">
+    <name>pixtolero</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <description>
+    <p>
+      My Hangar helps you plan and understand your War Thunder progression. It is an unofficial
+      application and is not affiliated with Gaijin Entertainment.
+    </p>
+    <ul>
+      <li>Grind: the cheapest research path to a vehicle, with battles, hours and an end date, a comparison of two goals and a curve of your progress</li>
+      <li>Garage, roster and squadron vehicles: keep track of what you own and suggest lineups</li>
+      <li>Statistics and matchmaking, computed from the replays kept on your computer</li>
+      <li>Vehicle comparison, meta rating, BR heat map, farming and bombing calculators</li>
+      <li>Predictions: expected dates of the next major updates and their first devblog, with the latest official news</li>
+      <li>Planner for events and battle passes, and a message generator to look for a squad</li>
+      <li>Available in English, French, Italian, German, Spanish and Russian</li>
+    </ul>
+    <p>
+      Nothing leaves your computer except requests for public data (game data, statistics and news).
+      Replays are read locally.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.wt_myhangar.MyHangar.desktop</launchable>
+  <provides>
+    <binary>wt-myhangar</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/pixtolero/wt-myhangar</url>
+  <url type="bugtracker">https://github.com/pixtolero/wt-myhangar/issues</url>
+  <url type="vcs-browser">https://github.com/pixtolero/wt-myhangar</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#f6b26b</color>
+    <color type="primary" scheme_preference="dark">#7a3b00</color>
+  </branding>
+
+  <categories>
+    <category>Utility</category>
+    <category>Game</category>
+  </categories>
+  <keywords>
+    <keyword>War Thunder</keyword>
+    <keyword>grind</keyword>
+    <keyword>research</keyword>
+    <keyword>replay</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <recommends>
+    <internet>always</internet>
+  </recommends>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/grind-path.png</image>
+      <caption>Grind: the cheapest research path to a vehicle</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/roster.png</image>
+      <caption>Roster: lineup suggestions from the vehicles you own</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/statistics.png</image>
+      <caption>Statistics computed from your replays</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/comparator.png</image>
+      <caption>Comparator: two vehicles side by side</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/predictions.png</image>
+      <caption>Predictions: expected update dates and official news</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/br-heatmap.png</image>
+      <caption>BR heat map: nation strength by battle rating</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="0.8.7" date="2026-12-18">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.8.7</url>
+      <description>
+        <p>Planner events are read from the project repository, a new event was added, and the RPM package builds again.</p>
+      </description>
+    </release>
+    <release version="0.8.6" date="2026-12-17">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.8.6</url>
+      <description>
+        <p>First packaged release: deb, rpm, Arch, Flatpak and Nix.</p>
+      </description>
+    </release>
+  </releases>
+</component>

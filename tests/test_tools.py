@@ -247,3 +247,22 @@ class PackagingTest(unittest.TestCase):
             found = re.search(pattern, (root / name).read_text(), re.M).group(1)
             self.assertEqual(found, __version__, name)
         self.assertIn(f"## [{__version__}]", (root / "CHANGELOG.md").read_text())
+
+    def test_metainfo(self):
+        """Le fichier AppStream est du XML valide, à jour avec la version et installé par le Makefile."""
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+        from wt_myhangar import APP_ID, __version__
+        root = Path(__file__).resolve().parent.parent
+        component = ET.parse(root / "data" / f"{APP_ID}.metainfo.xml").getroot()
+        self.assertEqual(component.findtext("id"), APP_ID)
+        self.assertEqual(component.find("launchable").text, f"{APP_ID}.desktop")
+        self.assertEqual(component.findtext("project_license"), "MIT")
+        releases = component.findall("releases/release")
+        self.assertEqual(releases[0].get("version"), __version__)
+        self.assertTrue(all(r.get("date") for r in releases))
+        self.assertTrue(component.findall("screenshots/screenshot"))
+        for shot in component.findall("screenshots/screenshot/image"):
+            self.assertTrue((root / "docs" / "screenshots" / shot.text.rsplit("/", 1)[1]).exists(), shot.text)
+        self.assertIn("metainfo", (root / "Makefile").read_text())
+        self.assertIn("metainfo", (root / "packaging" / "wt-myhangar.spec").read_text())

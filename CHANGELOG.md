@@ -13,6 +13,9 @@ All notable changes to My Hangar are listed here. The format follows
   the preferences already translated, instead of closing them.
 
 ### Added
+- AppStream metadata (`data/io.github.wt_myhangar.MyHangar.metainfo.xml`): description, screenshots
+  and releases for GNOME Software, KDE Discover and Flathub; installed by `make install` and
+  included in the RPM. A test keeps its first release in sync with the version.
 - Preferences: colour scheme (system, light, dark) and a "Check now" button for application updates.
 - Roster: a welcome page when you own no vehicle and have no saved lineup yet (import from
   your replays, open the Grind tree, or look at suggestions anyway), like Statistics and Matchmaking.
