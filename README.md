@@ -64,7 +64,7 @@ already loaded. Your garage and trackers are stored in
 
 | Tab | What it does |
 |---|---|
-| Grind | Cheapest RP path to a vehicle, rank prerequisites included; battles, hours, end date; clickable tree to enter your garage |
+| Grind | Cheapest RP path to a vehicle, rank prerequisites included; battles, hours, end date; clickable tree to enter your garage; a **Compare** view puts two goals side by side; the RP you enter are logged (one point per day) and plotted against the planned pace |
 | My garage | Import the vehicles you played from your replays, remove them |
 | Matchmaking | BR delta (top of the match − your lineup) from your replays, with statistics |
 | Roster | Suggests lineups (nation, branch, top BR, slots) from your owned vehicles; save and manage lineups |

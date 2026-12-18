@@ -5,6 +5,8 @@ inférieur, assez de véhicules possédés pour ouvrir le rang suivant. Les
 prérequis forment une forêt : un programme dynamique sur cette forêt trouve la
 solution exacte au minimum de RP (puis de Silver Lions).
 """
+import datetime as dt
+import math
 from dataclasses import dataclass, field
 
 
@@ -151,3 +153,58 @@ def with_prerequisites(data, ids) -> set:
     for unit in ids:
         result.update(v.id for v in _chain(data, data.vehicles.get(unit), result))
     return result
+
+
+def finish_date(plan, hours_per_day: float, today: dt.date) -> dt.date | None:
+    """Date de fin estimée, ou None quand il n'y a rien à rechercher."""
+    if not plan.steps or hours_per_day <= 0:
+        return None
+    days = math.ceil(plan.hours / hours_per_day)
+    return today + dt.timedelta(days=min(days, 36500))
+
+
+def log_progress(log: list, vehicle: str, rp: int, day: dt.date, keep: int = 3000) -> list:
+    """Journal des RP gagnés : un relevé par véhicule et par jour (le dernier remplace le précédent)."""
+    day_text = day.isoformat()
+    result = [e for e in log if not (e.get("vehicle") == vehicle and e.get("date") == day_text)]
+    if rp > 0:
+        result.append({"vehicle": vehicle, "date": day_text, "rp": int(rp)})
+    return sorted(result, key=lambda e: (e["date"], e["vehicle"]))[-keep:]
+
+
+def history(log: list, vehicle: str) -> list:
+    """[(date, RP)] d'un véhicule, du plus ancien au plus récent."""
+    found = []
+    for entry in log:
+        try:
+            if entry["vehicle"] == vehicle:
+                found.append((dt.date.fromisoformat(entry["date"]), int(entry["rp"])))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return sorted(found)
+
+
+def progress_series(points: list, total: int, per_day: float, today: dt.date, horizon: int = 365) -> list:
+    """[(jour, réel, prévu)] : le réel relie les relevés, le prévu prolonge le dernier au rythme `per_day`.
+
+    Une valeur absente est None (pas de réel après le dernier relevé, pas de prévu avant)."""
+    if not points or total <= 0:
+        return []
+    start, (last_day, last_rp) = points[0][0], points[-1]
+    remaining = max(0, total - last_rp)
+    ahead = math.ceil(remaining / per_day) if per_day > 0 and remaining else 0
+    end = max(today, last_day + dt.timedelta(days=min(ahead, horizon)))
+    series, index = [], 0
+    for offset in range((end - start).days + 1):
+        day = start + dt.timedelta(days=offset)
+        actual = projected = None
+        if day <= last_day:
+            while index + 1 < len(points) and points[index + 1][0] <= day:
+                index += 1
+            (d0, v0), (d1, v1) = points[index], points[min(index + 1, len(points) - 1)]
+            span = (d1 - d0).days
+            actual = v0 if span <= 0 or day <= d0 else v0 + (v1 - v0) * (day - d0).days / span
+        if day >= last_day:
+            projected = min(total, last_rp + per_day * (day - last_day).days)
+        series.append((day, actual, projected))
+    return series

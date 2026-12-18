@@ -35,15 +35,16 @@ class Chart(Gtk.DrawingArea):
 
     def __init__(self):
         super().__init__(height_request=190, hexpand=True, css_classes=["card"])
-        self.points, self.top, self.text, self.hover = [], 1, str, None
+        self.points, self.top, self.text, self.hover, self.guide = [], 1, str, None, None
         self.set_draw_func(self.draw)
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", lambda _c, x, _y: self.set_hover(self.nearest(x)))
         motion.connect("leave", lambda _c: self.set_hover(None))
         self.add_controller(motion)
 
-    def fill(self, points, top, text):
-        self.points, self.top, self.text, self.hover = points, top, text, None
+    def fill(self, points, top, text, guide=None):
+        """`guide` : valeurs d'une seconde courbe pointillée (prévision), une par point."""
+        self.points, self.top, self.text, self.hover, self.guide = points, top, text, None, guide
         self.set_tooltip_text(None)
         self.queue_draw()
 
@@ -57,9 +58,15 @@ class Chart(Gtk.DrawingArea):
         count = len(self.points)
         return self.LEFT + (width - self.RIGHT - self.LEFT) * (index / (count - 1) if count > 1 else 0.5)
 
+    def value_at(self, index):
+        value = self.points[index][1]
+        if value is None and self.guide:
+            value = self.guide[index]
+        return value
+
     def nearest(self, x):
         width = self.get_width()
-        known = [i for i, (_t, value) in enumerate(self.points) if value is not None]
+        known = [i for i in range(len(self.points)) if self.value_at(i) is not None]
         return min(known, key=lambda i: abs(self.x_of(i, width) - x)) if known else None
 
     def set_hover(self, index):
@@ -70,7 +77,12 @@ class Chart(Gtk.DrawingArea):
             self.set_tooltip_text(None)
         else:
             when, value = self.points[index]
-            self.set_tooltip_text(f"{career.day(when).strftime(tr('%d/%m/%Y'))}\n{self.text(value)}")
+            lines = []
+            if value is not None:
+                lines.append(self.text(value))
+            if self.guide and self.guide[index] is not None:
+                lines.append(tr("planned: {value}", value=self.text(self.guide[index])))
+            self.set_tooltip_text("\n".join([career.day(when).strftime(tr("%d/%m/%Y")), *lines]))
         self.queue_draw()
 
     def draw(self, _area, cr, width, height):
@@ -126,13 +138,26 @@ class Chart(Gtk.DrawingArea):
             for n, (x, y) in enumerate(segment):
                 (cr.line_to if n else cr.move_to)(x, y)
             cr.stroke()
+        if self.guide:
+            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.6)
+            cr.set_line_width(2)
+            cr.set_dash([6, 4])
+            started = False
+            for index, value in enumerate(self.guide):
+                if value is None:
+                    continue
+                (cr.line_to if started else cr.move_to)(*place(index, value))
+                started = True
+            cr.stroke()
+            cr.set_dash([])
+            cr.set_source_rgb(red, green, blue)
         if count <= 40:
             for index, (_time, value) in enumerate(self.points):
                 if value is not None:
                     cr.arc(*place(index, value), 3, 0, 2 * math.pi)
                     cr.fill()
-        if self.hover is not None and self.points[self.hover][1] is not None:
-            x, y = place(self.hover, self.points[self.hover][1])
+        if self.hover is not None and self.value_at(self.hover) is not None:
+            x, y = place(self.hover, self.value_at(self.hover))
             cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.35)
             cr.set_line_width(1)
             cr.move_to(x, top)

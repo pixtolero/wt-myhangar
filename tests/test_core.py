@@ -176,6 +176,25 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(au.update_name("Fair Play: December 2026"), "")
         self.assertEqual(au.update_name("The New Update is coming"), "")
 
+    def test_grind_progress_log(self):
+        from wt_myhangar.core import grind as g
+        day = dt.date(2027, 1, 10)
+        log = g.log_progress([], "v1", 10000, day)
+        log = g.log_progress(log, "v1", 12000, day)                       # même jour : remplacé
+        log = g.log_progress(log, "v1", 30000, day + dt.timedelta(days=4))
+        log = g.log_progress(log, "v2", 500, day)
+        self.assertEqual(g.history(log, "v1"), [(day, 12000), (day + dt.timedelta(days=4), 30000)])
+        self.assertEqual(g.log_progress(log, "v2", 0, day), [e for e in log if e["vehicle"] != "v2"])
+        series = g.progress_series(g.history(log, "v1"), 70000, 10000, day + dt.timedelta(days=6))
+        self.assertEqual(series[0][0], day)
+        self.assertEqual(series[2][1], 21000)                             # milieu du segment réel
+        self.assertIsNone(series[0][2])                                   # pas de prévision avant le dernier relevé
+        self.assertIsNone(series[5][1])                                   # pas de réel après
+        self.assertEqual(series[4][1], 30000)
+        self.assertEqual(series[4][2], 30000)
+        self.assertEqual(series[-1][2], 70000)                            # la prévision s'arrête à l'objectif
+        self.assertEqual(g.progress_series([], 100, 10, day), [])
+
     def test_predict_needs_history(self):
         self.assertEqual(predict.next_updates([], dt.date(2026, 12, 1)), [])
 

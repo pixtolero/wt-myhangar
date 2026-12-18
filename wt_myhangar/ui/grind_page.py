@@ -4,8 +4,10 @@ import math
 from ..core import grind, rewards
 from ..gamedata import BRANCHES, KINDS, NATIONS, ROMAN
 from ..i18n import N_, options, tr
+from .career_page import Chart
 from .gi_setup import Adw, Gtk, Pango
-from .widgets import Combo, Page, Rows, Thumbnail, Tiles, action_row, br_text, fmt, run_async, spin, switch
+from .widgets import (Combo, Page, Rows, Thumbnail, Tiles, action_row, br_text, fmt, group, run_async, spin,
+                      switch)
 
 
 class GrindPage(Page):
@@ -39,6 +41,11 @@ class GrindPage(Page):
         self.tiles = Tiles()
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label", "caption"])
         self.add(tr("Estimate"), self.tiles, self.note)
+        self.chart, self.chart_note = Chart(), Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label", "caption"])
+        self.progress_group = self.add(
+            tr("RP progress"), self.chart, self.chart_note,
+            description=tr("RP earned on the target vehicle over time (one point per day, from the value you enter "
+                           "above); the dotted line is the plan at your pace."))
         self.steps = Rows()
         self.add(tr("Optimal path"), self.steps,
                  description=tr("Suggested order with the least RP, including the vehicles needed to open each rank"))
@@ -72,11 +79,122 @@ class GrindPage(Page):
         tree_box.append(Gtk.ScrolledWindow(child=self.grid, vexpand=True, overlay_scrolling=False))
         self.views.add_titled_with_icon(tree_box, "tree", tr("Tree and garage"), "view-grid-symbolic")
 
+        self.build_compare()
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.append(Adw.ViewSwitcher(stack=self.views, policy=Adw.ViewSwitcherPolicy.NARROW,
                                       halign=Gtk.Align.CENTER, margin_top=6, margin_bottom=6))
         outer.append(self.views)
         self.set_child(outer)
+
+    # ---- Comparaison de deux objectifs
+    def build_compare(self):
+        self.compare = Adw.PreferencesPage()
+        self.sides, self.cticket = {}, 0
+        for side, title in (("a", tr("Goal A")), ("b", tr("Goal B"))):
+            conf = self.cfg["compare"][side]
+            nation = Combo(tr("Nation"), options(NATIONS), conf["nation"], lambda k, s=side: self.set_side(s, "nation", k))
+            branch = Combo(tr("Branch"), options(BRANCHES), conf["branch"], lambda k, s=side: self.set_side(s, "branch", k))
+            target = Combo(tr("Target vehicle"), search=True, on_change=lambda k, s=side: self.set_side(s, "target", k))
+            self.sides[side] = (nation, branch, target)
+            self.compare.add(group(title, nation, branch, target))
+        self.cmp_rows = Rows()
+        self.compare.add(group(tr("Comparison"), self.cmp_rows,
+                               description=tr("Same pace and average RP as in the Path view; vehicles you own are "
+                                              "not counted.")))
+        self.views.add_titled_with_icon(self.compare, "compare", tr("Compare"), "view-dual-symbolic")
+        self.views.connect("notify::visible-child", lambda *_: self.refresh_compare())
+
+    def set_side(self, side, key, value):
+        conf = self.cfg["compare"][side]
+        conf[key] = value
+        if key != "target":
+            conf["target"] = ""
+        self.ctx.state.save()
+        self.refresh_compare()
+
+    def goal_items(self, nation, branch, mode):
+        goals = sorted((v for v in self.ctx.data.tree(nation, branch) if v.kind == "tree" and not v.reserve),
+                       key=lambda v: (-v.rank, v.order))
+        return goals, [(v.id, tr("{name} — rank {rank}, BR {br}", name=v.name, rank=ROMAN[v.rank],
+                                 br=br_text(v.br[mode]))) for v in goals]
+
+    def make_plan(self, target, nation, branch, cfg, owned, stats, mode):
+        """Même calcul que pour l'objectif principal ; à exécuter hors du fil d'interface."""
+        data = self.ctx.data
+        minutes = cfg["minutes"] or rewards.MINUTES[branch][mode]
+        by_rank = rewards.median_rp_by_rank(data, stats or {}, nation, branch)
+        rp = rewards.rp_function(by_rank, cfg["premium"], cfg["rp_per_battle"])
+        return grind.plan(data, target, owned, rp, minutes, cfg.get("progress"))
+
+    def refresh_compare(self):
+        if not self.ctx.data or self.views.get_visible_child_name() != "compare":
+            return
+        mode, wanted = self.ctx.mode, {}
+        for side, (nation, branch, target) in self.sides.items():
+            conf = self.cfg["compare"][side]
+            goals, items = self.goal_items(conf["nation"], conf["branch"], mode)
+            if conf["target"] not in {v.id for v in goals}:
+                conf["target"] = goals[0].id if goals else ""
+            target.set_items(items, conf["target"])
+            wanted[side] = (conf["target"], conf["nation"], conf["branch"])
+        self.cticket += 1
+        ticket, cfg = self.cticket, dict(self.cfg)
+        owned, stats = self.ctx.state.owned, self.ctx.stats
+        if not all(target for target, _n, _b in wanted.values()):
+            self.cmp_rows.fill([], tr("Nothing to research in this branch."))
+            return
+
+        def work():
+            return {side: self.make_plan(t, n, b, cfg, owned, stats, mode) for side, (t, n, b) in wanted.items()}
+
+        def done(plans):
+            if ticket == self.cticket:
+                self.show_compare(plans, wanted, cfg)
+
+        self.cmp_rows.fill([], tr("Computing the path…"))
+        run_async(work, done, lambda error: ticket == self.cticket and self.cmp_rows.fill(
+            [action_row(tr("Calculation failed"), str(error))]))
+
+    def show_compare(self, plans, wanted, cfg):
+        data, today = self.ctx.data, dt.date.today()
+        a, b = plans["a"], plans["b"]
+        names = [data.vehicles[wanted[s][0]].name for s in ("a", "b")]
+        rows = [action_row("", "", [f"A · {names[0]}", f"B · {names[1]}", tr("Difference")])]
+        for label, x, y in ((tr("vehicles to research"), len(a.steps), len(b.steps)),
+                            (tr("research points"), a.rp, b.rp), (tr("Silver Lions"), a.sl, b.sl),
+                            (tr("battles"), a.battles, b.battles), (tr("hours of play"), a.hours, b.hours)):
+            delta = y - x
+            rows.append(action_row(label, "", [fmt(x), fmt(y), "=" if round(delta) == 0 else
+                                               ("+" if delta > 0 else "−") + fmt(abs(delta))]))
+        end_a, end_b = (grind.finish_date(p, cfg["hours_per_day"], today) for p in (a, b))
+        text = lambda d: d.strftime(tr("%d/%m/%Y")) if d else "—"
+        gap = (end_b - end_a).days if end_a and end_b else None
+        rows.append(action_row(tr("estimated finish"), "", [
+            text(end_a), text(end_b),
+            "—" if gap is None else "=" if gap == 0 else tr("{n} days", n=f"{gap:+d}".replace("-", "−"))]))
+        self.cmp_rows.fill(rows)
+
+    def draw_progress(self, plan, cfg):
+        """Courbe des RP gagnés sur la cible, prolongée au rythme prévu par le plan."""
+        data, today = self.ctx.data, dt.date.today()
+        goal = data.vehicles.get(cfg["target"]) if data else None
+        points = grind.history(self.ctx.state["grind_log"], cfg["target"]) if goal else []
+        self.progress_group.set_visible(bool(goal) and goal.id not in self.ctx.state.owned)
+        if not goal or not points:
+            self.chart.fill([], 1, fmt)
+            self.chart.set_visible(False)
+            self.chart_note.set_label(tr("Enter the RP already earned on the target vehicle to start the curve."))
+            return
+        step = next((s for s in plan.steps if s.vehicle.id == goal.id), None)
+        minutes = cfg["minutes"] or rewards.MINUTES[goal.branch][self.ctx.mode]
+        per_day = step.rp_per_battle * cfg["hours_per_day"] * 60 / minutes if step else 0
+        series = grind.progress_series(points, goal.rp, per_day, today)
+        self.chart.set_visible(True)
+        self.chart.fill([(dt.datetime.combine(day, dt.time()).timestamp(), actual) for day, actual, _p in series],
+                        goal.rp, fmt, [projected for _d, _a, projected in series])
+        last = points[-1][1]
+        self.chart_note.set_label(tr("{earned} / {total} RP earned ({percent} %)", earned=fmt(last),
+                                     total=fmt(goal.rp), percent=f"{100 * last / goal.rp:.0f}"))
 
     def set(self, key, value):
         self.cfg[key] = value
@@ -86,6 +204,8 @@ class GrindPage(Page):
     def set_progress(self, value):
         if self.syncing or not self.cfg["target"]:
             return
+        state = self.ctx.state
+        state["grind_log"] = grind.log_progress(state["grind_log"], self.cfg["target"], int(value), dt.date.today())
         progress = dict(self.cfg.get("progress", {}))
         if value:
             progress[self.cfg["target"]] = int(value)
@@ -126,22 +246,21 @@ class GrindPage(Page):
             self.earned.get_adjustment().set_upper(max(goal.rp, 1))
             self.earned.set_value(min(self.cfg.get("progress", {}).get(goal.id, 0), goal.rp))
         self.syncing = False
+        self.refresh_compare()
 
         self.ticket += 1
         ticket, target, cfg = self.ticket, self.cfg["target"], dict(self.cfg)
         if not target:
             self.tiles.fill([])
+            self.progress_group.set_visible(False)
             self.note.set_label("")
             self.steps.fill([], tr("Nothing to research in this branch."))
             self.draw_tree(tree, {})
             return
         owned, stats, month = self.ctx.state.owned, self.ctx.stats, self.ctx.stats_month
-        minutes = cfg["minutes"] or rewards.MINUTES[branch][mode]
 
         def work():
-            by_rank = rewards.median_rp_by_rank(data, stats or {}, nation, branch)
-            rp = rewards.rp_function(by_rank, cfg["premium"], cfg["rp_per_battle"])
-            return grind.plan(data, target, owned, rp, minutes, cfg.get("progress"))
+            return self.make_plan(target, nation, branch, cfg, owned, stats, mode)
 
         def done(plan):
             if ticket == self.ticket:       # sinon un choix plus récent est en cours
@@ -170,6 +289,7 @@ class GrindPage(Page):
         if plan.missing_ranks:
             text += " " + tr("Warning: the tree cannot satisfy every rank requirement.")
         self.note.set_label(text)
+        self.draw_progress(plan, cfg)
         chosen, rows = {}, []
         for index, step in enumerate(plan.steps, 1):
             v = step.vehicle

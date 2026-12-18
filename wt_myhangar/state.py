@@ -17,7 +17,10 @@ DEFAULTS = {
     "owned": [],             # identifiants des véhicules possédés
     "grind": {"nation": "germany", "branch": "army", "target": "", "hours_per_day": 2.0,
               "premium": False, "rp_per_battle": 0, "minutes": 0,
-              "progress": {}},      # RP déjà gagnés par véhicule en cours de recherche
+              "progress": {},
+              "compare": {"a": {"nation": "germany", "branch": "army", "target": ""},
+                          "b": {"nation": "usa", "branch": "army", "target": ""}}},      # RP déjà gagnés par véhicule en cours de recherche
+    "grind_log": [],         # relevés des RP gagnés par véhicule : {vehicle, date, rp}
     "trackers": [],          # événements et battle pass suivis
     "squadron": {"weekly": 0, "progress": {}},
     "roster": {},            # derniers choix de l'onglet Roster

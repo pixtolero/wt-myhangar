@@ -8,6 +8,10 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Grind: a "Compare" view puts two goals side by side (vehicles, RP, Silver Lions, battles, hours,
+  finish date and the difference), each with its own nation, branch and vehicle.
+- Grind: the RP you enter on the target vehicle are logged (one point per day) and plotted over
+  time, with a dotted line for the plan at your pace. The chart also supports a planned curve now.
 - Predictions: releases and the first devblog of the next update are now detected
   automatically from the official news (cautious heuristics, based on the update name quoted
   in the titles), with a notification; dates already in `updates.json` always take priority.
