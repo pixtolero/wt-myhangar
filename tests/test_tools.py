@@ -51,8 +51,9 @@ class PlannerDataTest(unittest.TestCase):
         from wt_myhangar.core import planner
         bundled = json.loads((ASSETS_DIR / "planner.json").read_text(encoding="utf-8"))
         entries = planner.load_entries(bundled, {"entries": [{"id": "bp-25", "name": "Mine"}, {"id": "x"}]})
-        self.assertEqual([e["name"] for e in entries], ["Mine"])
-        season = planner.load_entries(bundled, None)[0]
+        self.assertEqual([e["name"] for e in entries if e["id"] == "bp-25"], ["Mine"])
+        self.assertNotIn("x", [e["id"] for e in entries])
+        season = next(e for e in planner.load_entries(bundled, None) if e["id"] == "bp-25")
         self.assertEqual(season["target"], 1500)
         self.assertLess(planner.parse_date(season["start"]), planner.parse_date(season["end"]))
 

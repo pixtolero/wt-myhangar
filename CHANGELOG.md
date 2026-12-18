@@ -8,6 +8,7 @@ All notable changes to My Hangar are listed here. The format follows
 ## [0.8.6] - 2026-12-17
 
 ### Added
+- Planner: New Year's Action Movie event (18 Dec 2026 to 7 Jan 2027, 10 marks).
 - GitHub Actions workflow `Release`: on a `v*` tag it runs the tests, builds a
   Debian/Ubuntu `.deb`, a Fedora `.rpm`, an Arch Linux package and a Flatpak
   bundle, checks the Nix flake, then publishes a GitHub release with notes taken from this file.

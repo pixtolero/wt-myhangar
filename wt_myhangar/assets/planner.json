@@ -3,6 +3,19 @@
  "note": "Own planner data. Add entries here, or in planner.json inside the app's data folder (same format, merged by id). Dates are YYYY-MM-DD, UTC. 'target' = points to earn in total.",
  "entries": [
   {
+   "id": "event-new-years-action-movie-2026",
+   "kind": "event",
+   "name": "New Year's Action Movie Event",
+   "start": "2026-12-18",
+   "end": "2027-01-07",
+   "target": 10,
+   "per_battle": 0,
+   "minutes": 10,
+   "daily_cap": 0,
+   "note": "Marks of Distinction: one new task every 2 days at 11:00 GMT, each mark needs 40,000 mission points in random battles (Rank III+, or Rank I with event vehicles). 8 marks give the vehicle coupon, 10 marks the 'Upgrade for coupon' (tradable). Vehicles: Su-22M4, HMS King George V, HIMAG, R-38 (premium). Missed marks can be bought with Golden Eagles until 12 Jan 2027. Runs 18 Dec 11:00 GMT to 7 Jan 11:00 GMT.",
+   "url": "https://warthunder.com/en/news/10395-event-vehicles-decals-and-decorations-await-you-in-the-new-years-action-movie-event-en"
+  },
+  {
    "id": "bp-25",
    "kind": "pass",
    "name": "Battle Pass Season XXV: Steel Fury",
