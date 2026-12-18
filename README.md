@@ -146,6 +146,10 @@ or `Fatal Python error`).
   `python3 tools/update_news.py` adds new items to the bundled file (untested
   against the live site). `tools/import_updates.py` regenerates `updates.json`
   from a CSV export of the spreadsheet.
+  The app also reads the news to notice, by itself, a release (title with the update name and
+  "is out", or a changelog for the version) and the first devblog of the next update (the first
+  news at least 10 days after the last release that names "the <Name> Update"). Dates in
+  `updates.json` always win, and the detection is cautious: it prefers finding nothing to being wrong.
 
 - **Planner**: the list of events comes from `wt_myhangar/assets/planner.json` in this
   repository (read online, cached for an hour, the copy bundled with the app is the offline

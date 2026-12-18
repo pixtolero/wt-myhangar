@@ -149,6 +149,33 @@ class ToolsTest(unittest.TestCase):
         self.assertLess(spring["devblog_expected"], spring["expected"])
         self.assertGreaterEqual(spring["devblog_earliest"], today)
 
+    def test_autoupdate_from_news(self):
+        from wt_myhangar.core import autoupdate as au
+        base = [{"version": "2.61", "name": "Eagle's Shadow", "release": "2026-11-11", "devblog": "2026-10-19", "announcement": None},
+                {"version": "2.63", "name": "Spectre 35", "release": "2026-12-16", "devblog": "2026-11-27", "announcement": None}]
+        today = dt.date(2027, 2, 20)
+        news = [
+            {"id": 1, "tag": "development", "date": "2026-12-20", "title": "Something too early after the release"},
+            {"id": 2, "tag": "shop", "date": "2027-01-10", "title": "A discount"},
+            {"id": 3, "tag": "development", "date": "2027-02-18", "title": "Naval changes in the Wind Rider Update!"}]
+        rows, events = au.apply(base, news, today)
+        self.assertEqual(events, [{"version": "2.65", "kind": "devblog", "date": "2027-02-18", "name": "Wind Rider"}])
+        self.assertEqual(rows[-1]["name"], "Wind Rider")
+        self.assertEqual(rows[-1]["devblog"], "2027-02-18")
+        self.assertIsNone(rows[-1]["release"])
+        # Sortie : le nom + « is out », puis le devblog de la suivante est cherché après cette sortie.
+        news += [{"id": 4, "tag": "update", "date": "2027-03-17", "title": "The Wind Rider Update is Out!"},
+                 {"id": 5, "tag": "development", "date": "2027-04-30", "title": "Planes of the \"Iron Tide\" update"}]
+        rows, events = au.apply(base, news, dt.date(2027, 5, 1))
+        self.assertEqual([(e["version"], e["kind"]) for e in events],
+                         [("2.65", "devblog"), ("2.65", "release"), ("2.67", "devblog")])
+        self.assertEqual(next(r for r in rows if r["version"] == "2.65")["release"], "2027-03-17")
+        self.assertEqual(rows[-1]["name"], "Iron Tide")
+        # Rien de neuf : l'historique est rendu tel quel.
+        self.assertEqual(au.apply(base, news[:2], today), (base, []))
+        self.assertEqual(au.update_name("Fair Play: December 2026"), "")
+        self.assertEqual(au.update_name("The New Update is coming"), "")
+
     def test_predict_needs_history(self):
         self.assertEqual(predict.next_updates([], dt.date(2026, 12, 1)), [])
 

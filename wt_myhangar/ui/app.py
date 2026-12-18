@@ -280,6 +280,7 @@ class Window(Adw.ApplicationWindow):
             note.set_icon(Gio.ThemedIcon.new(APP_ID))
             note.set_default_action("app.show-predictions")
             app.send_notification("news", note)
+        self.announce_detected(result.get("detected", []))
         # Changement de la prochaine mise à jour estimée (ex. un devblog resserre la fourchette).
         key = alerts.estimate_key(predict.next_updates(result["releases"], dt.date.today()))
         change = alerts.estimate_change(state["next_seen"], key)
@@ -296,6 +297,28 @@ class Window(Adw.ApplicationWindow):
                 note.set_icon(Gio.ThemedIcon.new(APP_ID))
                 note.set_default_action("app.show-predictions")
                 app.send_notification("estimate", note)
+
+    def announce_detected(self, events):
+        """Sortie d'une mise à jour ou premier devblog détectés dans les actualités : signalés une fois."""
+        state = self.ctx.state
+        seen = list(state["detected_seen"])
+        fresh = [e for e in events if f"{e['version']}:{e['kind']}" not in seen]
+        if not fresh:
+            return
+        state["detected_seen"] = (seen + [f"{e['version']}:{e['kind']}" for e in fresh])[-50:]
+        if not state["notify"]:
+            return
+        for event in fresh:
+            text = (tr("Update {version} is out", version=event["version"]) if event["kind"] == "release"
+                    else tr("The first devblog of update {version} is published", version=event["version"]))
+            if self.is_active():
+                self.toast(text)
+            else:
+                note = Gio.Notification.new(tr("War Thunder update"))
+                note.set_body(text)
+                note.set_icon(Gio.ThemedIcon.new(APP_ID))
+                note.set_default_action("app.show-predictions")
+                self.get_application().send_notification(f"detected-{event['version']}-{event['kind']}", note)
 
     def row_selected(self, _list, row):
         if row:

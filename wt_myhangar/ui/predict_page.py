@@ -3,7 +3,7 @@ import json
 
 from .. import net
 from ..config import ANALYZER_URL, ASSETS_DIR, DATA_DIR, DATAMINE
-from ..core import news, predict
+from ..core import autoupdate, news, predict
 from ..i18n import N_, tr
 from .gi_setup import Gtk
 from .widgets import Combo, Page, Rows, Tiles, action_row, run_async
@@ -48,6 +48,7 @@ def load():
     except net.Unavailable:
         pass
     result["news"] = stored
+    result["releases"], result["detected"] = autoupdate.apply(result["releases"], stored, dt.date.today())
     return result
 
 

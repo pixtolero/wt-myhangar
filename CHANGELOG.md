@@ -8,6 +8,9 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Predictions: releases and the first devblog of the next update are now detected
+  automatically from the official news (cautious heuristics, based on the update name quoted
+  in the titles), with a notification; dates already in `updates.json` always take priority.
 - Update check: the app asks GitHub for the latest release (at startup, then every six hours),
   shows a banner with a download button and sends a desktop notification once per version.
   "Check for updates" in the main menu runs it by hand; a preference turns it off.

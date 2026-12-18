@@ -12,6 +12,7 @@ DEFAULTS = {
     "next_seen": "",         # dernière estimation de la prochaine mise à jour
     "check_updates": True,   # vérifier les nouvelles versions de l'application
     "update_seen": "",       # dernière version déjà signalée par une notification
+    "detected_seen": [],     # sorties et devblogs détectés déjà signalés (« 2.65:release »)
     "mode": 1,               # 0 = arcade, 1 = réaliste, 2 = simulateur
     "owned": [],             # identifiants des véhicules possédés
     "grind": {"nation": "germany", "branch": "army", "target": "", "hours_per_day": 2.0,
