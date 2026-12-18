@@ -8,6 +8,8 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Roster: a welcome page when you own no vehicle and have no saved lineup yet (import from
+  your replays, open the Grind tree, or look at suggestions anyway), like Statistics and Matchmaking.
 - Grind: a "Compare" view puts two goals side by side (vehicles, RP, Silver Lions, battles, hours,
   finish date and the difference), each with its own nation, branch and vehicle.
 - Grind: the RP you enter on the target vehicle are logged (one point per day) and plotted over

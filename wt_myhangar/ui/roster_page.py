@@ -43,6 +43,39 @@ class RosterPage(Page):
         self.saved = Rows()
         self.saved_group = self.add(tr("My lineups"), self.saved)
         self.current = []
+        self.browsing = False        # « voir les suggestions quand même » : valable jusqu'à la fermeture
+        self.build_welcome()
+
+    def build_welcome(self):
+        """Sans véhicule ni lineup, une page d'accueil explique par où commencer."""
+        self.status = Adw.StatusPage(icon_name="view-list-bullet-symbolic", vexpand=True,
+                                     title=tr("Your roster starts with your garage"),
+                                     description=tr("Lineups are built from the vehicles you own. Import them from "
+                                                    "your replays, or tick them in the Grind tree; you can also look "
+                                                    "at suggestions from the tech tree first."))
+        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
+        for label, style, callback in (
+                (tr("Import from my replays"), "suggested-action", lambda: self.go("garage")),
+                (tr("Open the tree"), None, lambda: self.go("grind")),
+                (tr("Show suggestions anyway"), None, self.browse)):
+            button = Gtk.Button(label=label, css_classes=["pill", *([style] if style else [])])
+            button.connect("clicked", lambda _b, call=callback: call())
+            actions.append(button)
+        self.status.set_child(actions)
+        self.set_child(None)                  # `page` quitte son parent d'origine avant d'entrer dans la pile
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.stack.add_named(self.page, "content")
+        self.stack.add_named(self.status, "empty")
+        self.set_child(self.stack)
+
+    def go(self, key):
+        window = self.get_root()
+        if hasattr(window, "show"):
+            window.show(key)
+
+    def browse(self):
+        self.browsing = True
+        self.refresh()
 
     def changed(self, *_):
         if hasattr(self, "saved"):
@@ -56,6 +89,8 @@ class RosterPage(Page):
         if not data:
             return
         mode, owned = self.ctx.mode, self.ctx.state.owned
+        welcome = not owned and not self.ctx.state["lineups"] and not self.browsing
+        self.stack.set_visible_child_name("empty" if welcome else "content")
         self.current = roster.suggest(data, owned, self.nation.key, self.group.key, mode, self.top.key,
                                       int(self.slots.get_value()), self.unowned.get_active())
         mine = sum(v.id in owned for v in self.current)
