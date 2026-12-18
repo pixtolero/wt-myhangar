@@ -44,6 +44,29 @@ class LfgTest(unittest.TestCase):
 
 
 
+class AppUpdateTest(unittest.TestCase):
+    def test_versions(self):
+        from wt_myhangar.core import appupdate as au
+        self.assertEqual(au.parse_version("v0.8.7"), (0, 8, 7))
+        self.assertEqual(au.parse_version("nightly"), ())
+        self.assertTrue(au.is_newer("0.8.8", "0.8.7"))
+        self.assertTrue(au.is_newer("v0.10.0", "0.9.9"))
+        self.assertTrue(au.is_newer("1.0", "0.9.9"))
+        self.assertFalse(au.is_newer("0.8.7", "0.8.7"))
+        self.assertFalse(au.is_newer("0.8.7.0", "0.8.7"))
+        self.assertFalse(au.is_newer("0.8.6", "0.8.7"))
+        self.assertFalse(au.is_newer("garbage", "0.8.7"))
+
+    def test_release_answer(self):
+        from wt_myhangar.core import appupdate as au
+        page = "https://github.com/pixtolero/wt-myhangar/releases/tag/v0.9.0"
+        self.assertEqual(au.from_release({"tag_name": "v0.9.0", "html_url": page}), ("0.9.0", page))
+        self.assertIsNone(au.from_release({"tag_name": "v0.9.0", "html_url": page, "prerelease": True}))
+        self.assertIsNone(au.from_release({"tag_name": "v0.9.0", "html_url": "https://evil.example/x"}))
+        self.assertIsNone(au.from_release({"tag_name": "x", "html_url": page}))
+        self.assertIsNone(au.from_release(None))
+
+
 class PlannerDataTest(unittest.TestCase):
     def test_bundled_file_and_user_override(self):
         import json

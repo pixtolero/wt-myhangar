@@ -8,6 +8,9 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Update check: the app asks GitHub for the latest release (at startup, then every six hours),
+  shows a banner with a download button and sends a desktop notification once per version.
+  "Check for updates" in the main menu runs it by hand; a preference turns it off.
 - Predictions: estimated date range of the next first devblog (and a tile for it), computed
   from the devblog dates of previous years; once the devblog is out, its date is shown.
 

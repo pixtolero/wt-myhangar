@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 from .. import APP_ID, __version__, gamedata, i18n, net, stats
-from ..core import alerts, backup, meta, predict
+from ..config import RELEASES_API
+from ..core import alerts, appupdate, backup, meta, predict
 from ..i18n import N_, tr
 from ..state import State
 from .gi_setup import Adw, Gdk, Gio, GLib, GObject, Gtk
@@ -87,6 +88,7 @@ class Window(Adw.ApplicationWindow):
             title="My Hangar", subtitle=f"v{__version__}"))
         menu = Gio.Menu()
         menu.append(tr("Refresh data"), "app.refresh")
+        menu.append(tr("Check for updates"), "app.check-updates")
         menu.append(tr("Export my data…"), "app.export-data")
         menu.append(tr("Import my data…"), "app.import-data")
         menu.append(tr("Preferences"), "app.preferences")
@@ -118,6 +120,10 @@ class Window(Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay(child=self.stack)
         content = Adw.ToolbarView()
         content.add_top_bar(header)
+        self.update_banner = Adw.Banner(button_label=tr("Download"), revealed=False)
+        self.update_banner.connect("button-clicked", self.open_release)
+        self.release_url = ""
+        content.add_top_bar(self.update_banner)
         content.set_content(self.toasts)
 
         self.content_page = Adw.NavigationPage(title=tr("Grind"), child=content)
@@ -147,7 +153,10 @@ class Window(Adw.ApplicationWindow):
         # Veille des actualités : une première fois peu après le démarrage, puis toutes les 30 minutes.
         GLib.timeout_add_seconds(8, self.first_news_check)
         self.news_timer = GLib.timeout_add_seconds(1800, self.periodic_news_check)
-        self.connect("destroy", lambda *_: GLib.source_remove(self.news_timer))
+        # Nouvelle version de l'application : peu après le démarrage, puis toutes les 6 heures.
+        self.update_timers = [GLib.timeout_add_seconds(15, self.first_update_check),
+                              GLib.timeout_add_seconds(6 * 3600, self.periodic_update_check)]
+        self.connect("destroy", lambda *_: [GLib.source_remove(t) for t in (self.news_timer, *self.update_timers)])
 
     def section_header(self, row, before):
         title = SECTION_OF[row.get_name()]
@@ -193,6 +202,49 @@ class Window(Adw.ApplicationWindow):
 
     def check_news(self):
         run_async(load_news, self.news_checked, lambda _error: None)
+
+    def first_update_check(self):
+        self.check_updates()
+        return False
+
+    def periodic_update_check(self):
+        self.check_updates()
+        return True
+
+    def check_updates(self, manual=False):
+        """Demande à GitHub la dernière release ; rien n'est installé automatiquement."""
+        if not manual and not self.ctx.state["check_updates"]:
+            return
+
+        def work():
+            data = net.fetch_json(RELEASES_API, 0 if manual else 3600)
+            return appupdate.from_release(data)
+
+        run_async(work, lambda latest: self.update_checked(latest, manual),
+                  lambda _error: manual and self.toast(tr("Could not check for updates")))
+
+    def update_checked(self, latest, manual):
+        state = self.ctx.state
+        if not latest or not appupdate.is_newer(latest[0], __version__):
+            self.update_banner.set_revealed(False)
+            if manual:
+                self.toast(tr("My Hangar is up to date (version {version})", version=__version__))
+            return
+        version, self.release_url = latest
+        text = tr("Version {version} of My Hangar is available", version=version)
+        self.update_banner.set_title(text)
+        self.update_banner.set_revealed(True)
+        if state["notify"] and not self.is_active() and state["update_seen"] != version:
+            state["update_seen"] = version
+            note = Gio.Notification.new(tr("My Hangar update available"))
+            note.set_body(text)
+            note.set_icon(Gio.ThemedIcon.new(APP_ID))
+            note.set_default_action("app.open-release")
+            self.get_application().send_notification("app-update", note)
+
+    def open_release(self, *_):
+        if self.release_url:
+            Gtk.show_uri(self, self.release_url, Gdk.CURRENT_TIME)
 
     def set_badge(self, key, count):
         badge = self.badges[key]
@@ -353,6 +405,8 @@ class Application(Adw.Application):
                                        ("preferences", self.preferences, ["<Control>comma"]),
                                        ("refresh", self.refresh, ["<Control>r", "F5"]),
                                        ("show-predictions", self.show_predictions, []),
+                                       ("check-updates", self.check_updates, []),
+                                       ("open-release", self.open_release, []),
                                        ("export-data", self.export_data, []),
                                        ("import-data", self.import_data, [])):
             action = Gio.SimpleAction.new(name, None)
@@ -434,6 +488,17 @@ class Application(Adw.Application):
         if window:
             window.load_data(force=True)
 
+    def window(self):
+        return self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
+
+    def check_updates(self, *_):
+        if window := self.window():
+            window.check_updates(manual=True)
+
+    def open_release(self, *_):
+        if window := self.window():
+            window.open_release()
+
     def do_activate(self):
         (self.get_active_window() or Window(self)).present()
 
@@ -467,6 +532,9 @@ class Application(Adw.Application):
         group.add(switch(tr("Desktop notifications"), window.ctx.state["notify"],
                          lambda value: window.ctx.state.__setitem__("notify", value),
                          tr("New official news and changes to the next update estimate")))
+        group.add(switch(tr("Check for application updates"), window.ctx.state["check_updates"],
+                         lambda value: window.ctx.state.__setitem__("check_updates", value),
+                         tr("Asks GitHub for the latest release at startup and every few hours; nothing is installed")))
         page = Adw.PreferencesPage()
         page.add(group)
         dialog.add(page)

@@ -10,6 +10,8 @@ DEFAULTS = {
     "notify": True,          # notifications du bureau (actualités, changement d'estimation)
     "news_seen": None,       # identifiants d'actualités déjà vues ; None = première utilisation
     "next_seen": "",         # dernière estimation de la prochaine mise à jour
+    "check_updates": True,   # vérifier les nouvelles versions de l'application
+    "update_seen": "",       # dernière version déjà signalée par une notification
     "mode": 1,               # 0 = arcade, 1 = réaliste, 2 = simulateur
     "owned": [],             # identifiants des véhicules possédés
     "grind": {"nation": "germany", "branch": "army", "target": "", "hours_per_day": 2.0,

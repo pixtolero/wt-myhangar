@@ -20,5 +20,8 @@ THUMBS = os.environ.get("WT_MYHANGAR_THUMBS") or "https://wtvehiclesapi.duckdns.
 # Events and battle passes for the Planner: read from the repository, so they can be added without a new release.
 PLANNER_URL = f"{RAW}/pixtolero/wt-myhangar/main/wt_myhangar/assets/planner.json"
 
+# Latest release of this application, used by the update check.
+RELEASES_API = "https://api.github.com/repos/pixtolero/wt-myhangar/releases/latest"
+
 # Another project by the author, advertised in the Predictions tab.
 ANALYZER_URL = "https://github.com/pixtolero/wt-datamines-auto-analyzer"

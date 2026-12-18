@@ -101,6 +101,14 @@ calculation settings in one JSON file; **Import my data…** loads it back on
 another computer (with an **Undo** button). Language, accent colour and
 notification settings stay local to each machine.
 
+## Update check
+
+At startup and every six hours, My Hangar asks the GitHub API for the latest release of
+this project. If a newer version exists, a banner offers the download page and, when the
+window is not focused, a desktop notification is sent once per version. Nothing is
+downloaded or installed automatically (install the new package yourself). You can turn
+the check off in Preferences, or run it by hand with **Check for updates** in the main menu.
+
 ## Importing replays
 
 **My garage → Choose…**, then pick the game's `Replays` folder (common Steam
