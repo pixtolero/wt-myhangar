@@ -8,6 +8,8 @@ All notable changes to My Hangar are listed here. The format follows
 ## [0.8.6] - 2026-12-17
 
 ### Added
+- GitHub Actions workflow `CI`: runs the unit tests (with and without a display) and a
+  Debian package build on every push to `main` and every pull request.
 - README: screenshots of the 15 views (`docs/screenshots/`).
 - Planner: New Year's Action Movie event (18 Dec 2026 to 7 Jan 2027, 10 marks).
 - GitHub Actions workflow `Release`: on a `v*` tag it runs the tests, builds a

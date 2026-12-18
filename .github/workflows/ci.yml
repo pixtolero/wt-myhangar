@@ -1,0 +1,34 @@
+name: CI
+
+# Runs the unit tests on every push to main and on every pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb
+      - name: Unit tests without a display (interface tests are skipped)
+        run: PYTHONPATH=. /usr/bin/python3 -m unittest
+      - name: Unit tests with a virtual display (interface tests run)
+        run: PYTHONPATH=. xvfb-run -a /usr/bin/python3 -m unittest
+      - name: Check that the Debian package builds
+        run: |
+          packaging/build-deb.sh "$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+          ls -l dist/*.deb
