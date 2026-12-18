@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.9.0" date="2026-12-18">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.9.0</url>
+      <description>
+        <p>Compare two goals and plot your RP progress in Grind, background mode with an optional tray icon, application update check, update and devblog predictions from the news, new Preferences, and a new application id.</p>
+      </description>
+    </release>
     <release version="0.8.7" date="2026-12-18">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.8.7</url>
       <description>
