@@ -4,6 +4,7 @@ Il y en a cinq par an (mars, juin, septembre, novembre et décembre) ; leur num�
 mineur est impair (2.61, 2.63…). Pour chaque créneau, la fourchette vient des
 dates des dernières années ; quand le premier devblog de la mise à jour est
 paru, on s'appuie plutôt sur le délai observé entre devblog et sortie.
+La date du prochain premier devblog est estimée de la même façon, d'après les années précédentes.
 C'est une extrapolation statistique, pas une annonce de Gaijin.
 """
 import datetime as dt
@@ -54,11 +55,13 @@ def next_updates(releases: list, today: dt.date, count: int = 5) -> list:
     recent = [(d, r) for d, r in done if d >= since] or done[-5:]
     by_slot = {slot: [] for slot in SLOTS}
     gaps = {slot: [] for slot in SLOTS}
+    blog_offsets = {slot: [] for slot in SLOTS}     # jours entre le 1er du mois du créneau et le premier devblog
     for day, release in recent:
         slot = slot_of(day)
         by_slot[slot].append((day - dt.date(day.year, slot, 1)).days)
         if release.get("devblog"):
             gaps[slot].append((day - parse(release["devblog"])).days)
+            blog_offsets[slot].append((parse(release["devblog"]) - dt.date(day.year, slot, 1)).days)
     devblogs = {r["version"]: parse(r["devblog"]) for r in known if r.get("devblog") and not r.get("release")}
 
     start = SLOTS.index(slot_of(last_date))
@@ -77,7 +80,18 @@ def next_updates(releases: list, today: dt.date, count: int = 5) -> list:
         expected = usual_day(mid)
         low, high = min(low, expected), max(high, expected)      # le jour retenu reste dans la fourchette
         overdue = expected < today
+        blog = devblogs.get(version)
+        blog_low = blog_mid = blog_high = None
+        if blog is None and len(blog_offsets[slot]) >= 3:
+            blog_low, blog_mid, blog_high = (first + dt.timedelta(days=round(o)) for o in spread(blog_offsets[slot]))
+            blog_low, blog_high = min(blog_low, blog_mid), max(blog_high, blog_mid)
+            if blog_high < today:                  # devblog attendu depuis longtemps : il peut sortir à tout moment
+                blog_low = blog_mid = blog_high = None
         result.append({"version": version, "name": next((r["name"] for r in known if r["version"] == version), ""),
                        "expected": max(today, expected), "earliest": max(today, low), "latest": max(today, high),
-                       "basis": basis, "overdue": overdue, "slot": slot})
+                       "basis": basis, "overdue": overdue, "slot": slot,
+                       "devblog": blog,                      # date du premier devblog s'il est déjà paru
+                       "devblog_expected": blog_mid and max(today, blog_mid),
+                       "devblog_earliest": blog_low and max(today, blog_low),
+                       "devblog_latest": blog_high and max(today, blog_high)})
     return result

@@ -5,6 +5,12 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Predictions: estimated date range of the next first devblog (and a tile for it), computed
+  from the devblog dates of previous years; once the devblog is out, its date is shown.
+
 ## [0.8.7] - 2026-12-18
 
 ### Added

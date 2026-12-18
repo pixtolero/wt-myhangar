@@ -103,6 +103,9 @@ class PredictPage(Page):
         if estimates:
             tiles += [(tr("days left (estimate)"), str((estimates[0]["expected"] - today).days)),
                       (tr("expected around"), estimates[0]["expected"].strftime(fmt))]
+        coming = next((e for e in estimates if e["devblog_expected"]), None)
+        if coming:
+            tiles.append((tr("next devblog (estimate)"), coming["devblog_expected"].strftime(fmt)))
         if last:
             tiles.append((tr("last major update"), dt.date.fromisoformat(last).strftime(fmt)))
         self.tiles.fill(tiles)
@@ -117,6 +120,13 @@ class PredictPage(Page):
                       end=update["latest"].strftime(fmt))
             text += "\n" + (tr("Based on the first devblog and the usual delay before release")
                             if update["basis"] == "devblog" else tr("Based on past releases in the same period"))
+            if update["devblog"]:
+                text += "\n" + tr("First devblog out on {date}", date=update["devblog"].strftime(fmt))
+            elif update["devblog_expected"]:
+                text += "\n" + tr("First devblog around {date} (likely range {start} – {end})",
+                                    date=update["devblog_expected"].strftime(fmt),
+                                    start=update["devblog_earliest"].strftime(fmt),
+                                    end=update["devblog_latest"].strftime(fmt))
             if update["overdue"]:
                 text += " · " + tr("Imminent or already out: check the news")
             rows.append(action_row(title, text))

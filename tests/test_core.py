@@ -128,6 +128,26 @@ class ToolsTest(unittest.TestCase):
             self.assertLessEqual(u["expected"], u["latest"])
             self.assertIn(u["expected"].weekday(), (1, 2))
         self.assertEqual(upcoming[1]["expected"].year, 2027)
+        self.assertEqual(upcoming[0]["devblog"], dt.date(2026, 11, 27))
+
+    def test_predict_next_devblog(self):
+        blogs = {"2.55": ("2026-03-18", "2026-02-18"), "2.57": ("2026-06-24", "2026-05-15"),
+                 "2.53": ("2025-12-16", "2025-11-27"), "2.51": ("2025-11-11", "2025-10-15"),
+                 "2.49": ("2025-09-17", "2025-08-20"), "2.47": ("2025-06-25", "2025-05-19"),
+                 "2.45": ("2025-03-19", "2025-02-20"), "2.43": ("2024-12-17", "2024-12-05"), "2.39": ("2024-03-20", "2024-02-22")}
+        releases = [{"version": v, "release": r, "devblog": b, "name": ""} for v, (r, b) in blogs.items()]
+        today = dt.date(2026, 12, 18)
+        releases.append({"version": "2.59", "release": "2026-09-16", "devblog": "2026-08-20", "name": ""})
+        releases.append({"version": "2.61", "release": "2026-11-11", "devblog": "2026-10-19", "name": ""})
+        releases.append({"version": "2.63", "release": "2026-12-16", "devblog": "2026-11-27", "name": ""})
+        upcoming = predict.next_updates(releases, today)
+        spring = upcoming[0]
+        self.assertEqual(spring["version"], "2.65")
+        self.assertIsNone(spring["devblog"])
+        self.assertLessEqual(spring["devblog_earliest"], spring["devblog_expected"])
+        self.assertLessEqual(spring["devblog_expected"], spring["devblog_latest"])
+        self.assertLess(spring["devblog_expected"], spring["expected"])
+        self.assertGreaterEqual(spring["devblog_earliest"], today)
 
     def test_predict_needs_history(self):
         self.assertEqual(predict.next_updates([], dt.date(2026, 12, 1)), [])
