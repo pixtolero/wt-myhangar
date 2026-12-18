@@ -77,6 +77,19 @@ already loaded. Your garage and trackers are stored in
 
 The Arcade / Realistic / Simulator selector at the top applies to the calculations.
 
+## Screenshots
+
+| | |
+|---|---|
+| **Grind — path**<br>[<img src="docs/screenshots/grind-path.png" width="400">](docs/screenshots/grind-path.png) | **Grind — tree and garage**<br>[<img src="docs/screenshots/grind-tree.png" width="400">](docs/screenshots/grind-tree.png) |
+| **My garage**<br>[<img src="docs/screenshots/garage.png" width="400">](docs/screenshots/garage.png) | **Roster**<br>[<img src="docs/screenshots/roster.png" width="400">](docs/screenshots/roster.png) |
+| **Squadron vehicles**<br>[<img src="docs/screenshots/squadron.png" width="400">](docs/screenshots/squadron.png) | **Planner**<br>[<img src="docs/screenshots/planner.png" width="400">](docs/screenshots/planner.png) |
+| **Matchmaking**<br>[<img src="docs/screenshots/matchmaking.png" width="400">](docs/screenshots/matchmaking.png) | **Statistics**<br>[<img src="docs/screenshots/statistics.png" width="400">](docs/screenshots/statistics.png) |
+| **Comparator**<br>[<img src="docs/screenshots/comparator.png" width="400">](docs/screenshots/comparator.png) | **Meta Rating**<br>[<img src="docs/screenshots/meta-rating.png" width="400">](docs/screenshots/meta-rating.png) |
+| **BR HeatMap**<br>[<img src="docs/screenshots/br-heatmap.png" width="400">](docs/screenshots/br-heatmap.png) | **Predictions**<br>[<img src="docs/screenshots/predictions.png" width="400">](docs/screenshots/predictions.png) |
+| **Squad finder**<br>[<img src="docs/screenshots/squad-finder.png" width="400">](docs/screenshots/squad-finder.png) | **Farming**<br>[<img src="docs/screenshots/farming.png" width="400">](docs/screenshots/farming.png) |
+| **Bombing Calculator**<br>[<img src="docs/screenshots/bombing.png" width="400">](docs/screenshots/bombing.png) |  |
+
 ## Backup
 
 Main menu → **Export my data…** saves your garage, lineups, trackers and
