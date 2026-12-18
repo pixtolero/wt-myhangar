@@ -16,6 +16,7 @@ All notable changes to My Hangar are listed here. The format follows
 - `make COMPILE=no` skips byte-compiled files (used by the packages).
 
 ### Fixed
+- RPM build: the spec file had an unclosed macro on its first line, which made `rpmbuild` fail.
 - The unit tests crashed (segmentation fault) on machines with GTK but no display, such
   as the CI runner; the interface test is now skipped without a display.
 

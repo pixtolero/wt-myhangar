@@ -213,7 +213,7 @@ class PackagingTest(unittest.TestCase):
             "pyproject.toml": r'^version = "(.*)"',
             "packaging/package.nix": r'version = "(.*)";',
             "packaging/PKGBUILD": r"^pkgver=(.*)",
-            "packaging/wt-myhangar.spec": r"global ver (.*)",
+            "packaging/wt-myhangar.spec": r"global ver ([0-9.]+)",
         }
         for name, pattern in expected.items():
             found = re.search(pattern, (root / name).read_text(), re.M).group(1)

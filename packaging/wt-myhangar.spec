@@ -1,4 +1,4 @@
-%{!?ver:%global ver 0.8.6
+%{!?ver:%global ver 0.8.6}
 %global debug_package %{nil}
 
 Name:           wt-myhangar
