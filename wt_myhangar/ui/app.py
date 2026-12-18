@@ -24,7 +24,7 @@ from .planner_page import PlannerPage
 from .roster_page import RosterPage
 from .predict_page import PredictPage, load as load_news
 from .squadron_page import SquadronPage
-from .widgets import Combo, run_async, switch
+from .widgets import Combo, action_row, run_async, switch
 
 # Sidebar sections, in display order: (title, pages).
 SECTIONS = [(N_("Progression"), ["grind", "garage", "roster", "squadron", "planner"]),
@@ -60,6 +60,7 @@ class Window(Adw.ApplicationWindow):
                          width_request=400, height_request=420)
         self.ctx = ctx or Context()
         app.apply_accent(self.ctx.state["accent"])
+        app.apply_scheme(self.ctx.state["scheme"])
         self.pages, self.current, self.badges = {}, "grind", {}
         self.news_ids, self.announced = [], set()
         self.load_id = 0
@@ -211,7 +212,7 @@ class Window(Adw.ApplicationWindow):
         self.check_updates()
         return True
 
-    def check_updates(self, manual=False):
+    def check_updates(self, manual=False, notify=None):
         """Demande à GitHub la dernière release ; rien n'est installé automatiquement."""
         if not manual and not self.ctx.state["check_updates"]:
             return
@@ -220,15 +221,17 @@ class Window(Adw.ApplicationWindow):
             data = net.fetch_json(RELEASES_API, 0 if manual else 3600)
             return appupdate.from_release(data)
 
-        run_async(work, lambda latest: self.update_checked(latest, manual),
-                  lambda _error: manual and self.toast(tr("Could not check for updates")))
+        say = notify or self.toast
+        run_async(work, lambda latest: self.update_checked(latest, manual, say),
+                  lambda _error: manual and say(tr("Could not check for updates")))
 
-    def update_checked(self, latest, manual):
+    def update_checked(self, latest, manual, say=None):
+        say = say or self.toast
         state = self.ctx.state
         if not latest or not appupdate.is_newer(latest[0], __version__):
             self.update_banner.set_revealed(False)
             if manual:
-                self.toast(tr("My Hangar is up to date (version {version})", version=__version__))
+                say(tr("My Hangar is up to date (version {version})", version=__version__))
             return
         version, self.release_url = latest
         text = tr("Version {version} of My Hangar is available", version=version)
@@ -498,7 +501,7 @@ class Application(Adw.Application):
         """Remplace des sections de données, puis recrée la fenêtre pour que chaque onglet les relise."""
         for key, value in values.items():
             window.ctx.state[key] = value
-        GLib.idle_add(lambda: self.rebuild(window, None, message) and False)
+        GLib.idle_add(lambda: self.rebuild(window, message) and False)
 
     def show_predictions(self, *_):
         window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
@@ -526,47 +529,75 @@ class Application(Adw.Application):
         (self.get_active_window() or Window(self)).present()
 
     def preferences(self, *_):
-        window = next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        """Préférences (libadwaita 1.5 : Adw.PreferencesDialog, attaché à la fenêtre principale)."""
+        window = self.window()
         if window is None:
             return
         if self.prefs:                          # déjà ouvertes
-            self.prefs.present()
+            self.prefs.present(window)
             return
-        dialog = Adw.PreferencesWindow(transient_for=window, modal=True, search_enabled=False,
-                                       title=tr("Preferences"), default_width=420, default_height=340)
+        state = window.ctx.state
+        dialog = Adw.PreferencesDialog(title=tr("Preferences"), search_enabled=False)
 
-        def chosen(code):
-            window.ctx.state["language"] = code
-            # La liste est encore en train de signaler le choix : on reconstruit juste après.
-            GLib.idle_add(lambda: self.rebuild(window, dialog) and False)
+        def language_chosen(code):
+            state["language"] = code
+            # Le choix est encore en cours de notification : on reconstruit juste après.
+            GLib.idle_add(lambda: self.rebuild(window, reopen_preferences=True) and False)
 
-        language = Combo(tr("Language"), [(code, name) for code, (name, _column) in i18n.LANGUAGES.items()],
-                         i18n.language(), chosen)
         def accent_chosen(key):
-            window.ctx.state["accent"] = key
+            state["accent"] = key
             self.apply_accent(key)
             window.queue_draw()
 
-        accent = Combo(tr("Accent colour"), [("orange", tr("War Thunder orange")), ("system", tr("System"))],
-                       window.ctx.state["accent"], accent_chosen)
-        group = Adw.PreferencesGroup()
-        group.add(language)
-        group.add(accent)
-        group.add(switch(tr("Desktop notifications"), window.ctx.state["notify"],
-                         lambda value: window.ctx.state.__setitem__("notify", value),
-                         tr("New official news and changes to the next update estimate")))
-        group.add(switch(tr("Check for application updates"), window.ctx.state["check_updates"],
-                         lambda value: window.ctx.state.__setitem__("check_updates", value),
-                         tr("Asks GitHub for the latest release at startup and every few hours; nothing is installed")))
-        page = Adw.PreferencesPage()
-        page.add(group)
-        dialog.add(page)
-        dialog.connect("close-request", lambda _w: setattr(self, "prefs", None))
-        self.prefs = dialog
-        dialog.present()
+        def scheme_chosen(key):
+            state["scheme"] = key
+            self.apply_scheme(key)
 
-    def rebuild(self, old, dialog, message=None):
-        """Recrée la fenêtre dans la nouvelle langue, sur le même onglet."""
+        def check_now(_button):
+            window.check_updates(manual=True, notify=lambda text: dialog.add_toast(Adw.Toast(title=text, timeout=4)))
+
+        appearance = Adw.PreferencesGroup(title=tr("Appearance"))
+        appearance.add(Combo(tr("Language"), [(code, name) for code, (name, _column) in i18n.LANGUAGES.items()],
+                             i18n.language(), language_chosen))
+        appearance.add(Combo(tr("Colour scheme"), [("system", tr("System")), ("light", tr("Light")),
+                                                   ("dark", tr("Dark"))], state["scheme"], scheme_chosen))
+        appearance.add(Combo(tr("Accent colour"), [("orange", tr("War Thunder orange")), ("system", tr("System"))],
+                             state["accent"], accent_chosen))
+
+        alerts_group = Adw.PreferencesGroup(title=tr("Notifications"))
+        alerts_group.add(switch(tr("Desktop notifications"), state["notify"],
+                                lambda value: state.__setitem__("notify", value),
+                                tr("New official news and changes to the next update estimate")))
+
+        updates = Adw.PreferencesGroup(title=tr("Updates"))
+        updates.add(switch(tr("Check for application updates"), state["check_updates"],
+                           lambda value: state.__setitem__("check_updates", value),
+                           tr("Asks GitHub for the latest release at startup and every few hours; nothing is installed")))
+        now = Gtk.Button(label=tr("Check now"), valign=Gtk.Align.CENTER)
+        now.connect("clicked", check_now)
+        updates.add(action_row(tr("Check for updates"), f"v{__version__}", now))
+
+        page = Adw.PreferencesPage(icon_name="preferences-system-symbolic", title=tr("Preferences"))
+        for group in (appearance, alerts_group, updates):
+            page.add(group)
+        dialog.add(page)
+        dialog.connect("closed", lambda _d: setattr(self, "prefs", None))
+        self.prefs = dialog
+        dialog.present(window)
+
+    def apply_scheme(self, choice=None):
+        window = self.window()
+        choice = choice or (window.ctx.state["scheme"] if window else "system")
+        Adw.StyleManager.get_default().set_color_scheme(
+            {"light": Adw.ColorScheme.FORCE_LIGHT, "dark": Adw.ColorScheme.FORCE_DARK}.get(choice,
+                                                                                         Adw.ColorScheme.DEFAULT))
+
+    def rebuild(self, old, message=None, reopen_preferences=False):
+        """Recrée la fenêtre dans la nouvelle langue, sur le même onglet.
+
+        Les textes sont traduits à la construction des onglets : changer de langue à chaud revient à
+        reconstruire la fenêtre. Pour que l'utilisateur ne perde pas le fil, les préférences se rouvrent
+        aussitôt, déjà traduites, sur la nouvelle fenêtre."""
         ctx, current = old.ctx, old.current
         i18n.set_language(ctx.state["language"])
         if ctx.data:
@@ -577,13 +608,17 @@ class Application(Adw.Application):
         if maximized:
             window.maximize()
         window.show(current)
-        self.prefs = None
-        if dialog is not None:
-            dialog.destroy()
         window.present()
+        if self.prefs:
+            self.prefs.force_close()
+        self.prefs = None
         old.destroy()
         if message:
             window.toast(message)
+        if reopen_preferences:
+            # Un court délai : une boîte de dialogue présentée avant que la nouvelle fenêtre soit affichée
+            # reste invisible.
+            GLib.timeout_add(250, lambda: self.preferences() and False)
 
     def about(self, *_):
         info = dict(application_name="My Hangar", application_icon=APP_ID, version=__version__,

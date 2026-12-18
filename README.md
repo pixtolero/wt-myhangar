@@ -9,7 +9,7 @@ Not affiliated with Gaijin Entertainment. Licensed under the [MIT License](LICEN
 
 ## Installation
 
-Requirements: Python 3.10+, GTK 4.12+, libadwaita 1.4+ and PyGObject.
+Requirements: Python 3.10+, GTK 4.12+, libadwaita 1.5+ and PyGObject.
 
 | Distribution | Packages |
 |---|---|

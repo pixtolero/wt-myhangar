@@ -17,7 +17,7 @@ Section: games
 Priority: optional
 Architecture: all
 Installed-Size: $SIZE
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0 (>= 4.12), gir1.2-adw-1 (>= 1.4), librsvg2-common
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0 (>= 4.12), gir1.2-adw-1 (>= 1.5), librsvg2-common
 Maintainer: pixtolero <pixtolero@users.noreply.github.com>
 Homepage: https://github.com/pixtolero/wt-myhangar
 Description: Unofficial War Thunder companion

@@ -13,7 +13,7 @@ BuildRequires:  make
 Requires:       python3 >= 3.10
 Requires:       python3-gobject
 Requires:       gtk4 >= 4.12
-Requires:       libadwaita >= 1.4
+Requires:       libadwaita >= 1.5
 Requires:       librsvg2
 
 %description

@@ -7,6 +7,7 @@ from .net import atomic_write
 DEFAULTS = {
     "language": "en",
     "accent": "orange",
+    "scheme": "system",      # thème : system, light ou dark
     "notify": True,          # notifications du bureau (actualités, changement d'estimation)
     "news_seen": None,       # identifiants d'actualités déjà vues ; None = première utilisation
     "next_seen": "",         # dernière estimation de la prochaine mise à jour

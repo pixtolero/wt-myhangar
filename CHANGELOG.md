@@ -7,7 +7,13 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Preferences use `Adw.PreferencesDialog` (libadwaita 1.5 or newer is now required) with groups
+  Appearance, Notifications and Updates. Changing the language rebuilds the window and reopens
+  the preferences already translated, instead of closing them.
+
 ### Added
+- Preferences: colour scheme (system, light, dark) and a "Check now" button for application updates.
 - Roster: a welcome page when you own no vehicle and have no saved lineup yet (import from
   your replays, open the Grind tree, or look at suggestions anyway), like Statistics and Matchmaking.
 - Grind: a "Compare" view puts two goals side by side (vehicles, RP, Silver Lions, battles, hours,
