@@ -3,7 +3,7 @@
 set -eu
 DIR="$(dirname "$(readlink -f "$0")")"
 SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"
-ID=io.github.wt_myhangar.MyHangar
+ID=io.github.pixtolero.MyHangar
 mkdir -p "$SHARE/applications" "$SHARE/icons/hicolor/scalable/apps"
 ICONS="$DIR/wt_myhangar/assets/icons/hicolor"
 mkdir -p "$SHARE/icons/hicolor/symbolic/apps"

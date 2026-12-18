@@ -1,4 +1,4 @@
-app-id: io.github.wt_myhangar.MyHangar
+app-id: io.github.pixtolero.MyHangar
 runtime: org.gnome.Platform
 runtime-version: '49'
 sdk: org.gnome.Sdk

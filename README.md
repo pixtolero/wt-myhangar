@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="wt_myhangar/assets/icons/hicolor/scalable/apps/io.github.wt_myhangar.MyHangar.svg" alt="My Hangar icon" width="128" height="128">
+  <img src="wt_myhangar/assets/icons/hicolor/scalable/apps/io.github.pixtolero.MyHangar.svg" alt="My Hangar icon" width="128" height="128">
 </p>
 
 <h1 align="center">My Hangar (<code>wt-myhangar</code>)</h1>
@@ -44,7 +44,7 @@ sudo make uninstall               # remove it again (use the same PREFIX)
 ```
 
 This installs the `wt-myhangar` command, the `.desktop` entry
-(`io.github.wt_myhangar.MyHangar.desktop`), the icons and the licences.
+(`io.github.pixtolero.MyHangar.desktop`), the icons and the licences.
 Packagers can stage the files with `make DESTDIR=/tmp/pkg PREFIX=/usr install`.
 
 ### Single user, or straight from the sources

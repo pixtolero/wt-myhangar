@@ -152,12 +152,12 @@ jobs:
       - name: Build
         run: |
           flatpak-builder --user --force-clean --install-deps-from=flathub \
-            --repo=repo build packaging/io.github.wt_myhangar.MyHangar.yml
+            --repo=repo build packaging/io.github.pixtolero.MyHangar.yml
       - name: Create the bundle
         run: |
           mkdir out
           flatpak build-bundle repo "out/wt-myhangar-${{ needs.check.outputs.version }}.flatpak" \
-            io.github.wt_myhangar.MyHangar
+            io.github.pixtolero.MyHangar
       - uses: actions/upload-artifact@v4
         with:
           name: flatpak
@@ -176,7 +176,7 @@ jobs:
         with:
           extra_nix_config: experimental-features = nix-command flakes
       - run: nix build .#default --print-build-logs
-      - run: test -f result/share/applications/io.github.wt_myhangar.MyHangar.desktop
+      - run: test -f result/share/applications/io.github.pixtolero.MyHangar.desktop
 
   release:
     name: Publish the release

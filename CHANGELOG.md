@@ -8,6 +8,10 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
+- The application id is now `io.github.pixtolero.MyHangar` (desktop file, icons, AppStream
+  metadata, Flatpak manifest): it matches the developer's GitHub account, as Flathub expects.
+  Settings and data are unaffected, but a user who already installed an earlier version should
+  remove the old desktop entry if their launcher shows two icons.
 - Preferences use `Adw.PreferencesDialog` (libadwaita 1.5 or newer is now required) with groups
   Appearance, Notifications and Updates. Changing the language rebuilds the window and reopens
   the preferences already translated, instead of closing them.
@@ -18,7 +22,7 @@ All notable changes to My Hangar are listed here. The format follows
   Open/Quit menu; optional start at login (`wt-myhangar --background`). New "Quit" entry in the menu.
 - Matchmaking: charts of the average BR played and of the average BR spread over time (moving average
   over the last 20 battles), like the charts of the Statistics tab.
-- AppStream metadata (`data/io.github.wt_myhangar.MyHangar.metainfo.xml`): description, screenshots
+- AppStream metadata (`data/io.github.pixtolero.MyHangar.metainfo.xml`): description, screenshots
   and releases for GNOME Software, KDE Discover and Flathub; installed by `make install` and
   included in the RPM. A test keeps its first release in sync with the version.
 - Preferences: colour scheme (system, light, dark) and a "Check now" button for application updates.

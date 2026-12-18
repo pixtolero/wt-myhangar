@@ -8,7 +8,7 @@
 #   make test
 
 NAME     = wt-myhangar
-APP_ID   = io.github.wt_myhangar.MyHangar
+APP_ID   = io.github.pixtolero.MyHangar
 PREFIX  ?= /usr/local
 DESTDIR ?=
 BINDIR   = $(DESTDIR)$(PREFIX)/bin

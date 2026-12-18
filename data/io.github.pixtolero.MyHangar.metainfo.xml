@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.wt_myhangar.MyHangar</id>
+  <id>io.github.pixtolero.MyHangar</id>
   <name>My Hangar</name>
   <summary>Unofficial companion for War Thunder</summary>
   <developer id="io.github.pixtolero">
@@ -29,7 +29,7 @@
     </p>
   </description>
 
-  <launchable type="desktop-id">io.github.wt_myhangar.MyHangar.desktop</launchable>
+  <launchable type="desktop-id">io.github.pixtolero.MyHangar.desktop</launchable>
   <provides>
     <binary>wt-myhangar</binary>
   </provides>

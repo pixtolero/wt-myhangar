@@ -5,7 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 
-APP_ID = "io.github.wt_myhangar.MyHangar"
+APP_ID = "io.github.pixtolero.MyHangar"
 
 
 def available() -> bool:
