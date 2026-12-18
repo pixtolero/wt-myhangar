@@ -53,3 +53,15 @@ def by_br(battles: list) -> list:
     for battle in battles:
         groups.setdefault(br_from_economic(battle["mine"]), []).append(battle)
     return [(br, summary(group)) for br, group in sorted(groups.items())]
+
+
+def evolution(battles: list, window: int = 20) -> list:
+    """[(horodatage, BR moyen joué, écart moyen)] en moyenne glissante sur les `window` dernières parties."""
+    ordered = sorted(battles, key=lambda b: b["time"])
+    points = []
+    for index, battle in enumerate(ordered):
+        recent = ordered[max(0, index - window + 1):index + 1]
+        points.append((battle["time"],
+                       sum(br_from_economic(b["mine"]) for b in recent) / len(recent),
+                       sum(spread(b) for b in recent) / len(recent)))
+    return points

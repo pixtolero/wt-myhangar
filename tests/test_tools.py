@@ -67,6 +67,27 @@ class AppUpdateTest(unittest.TestCase):
         self.assertIsNone(au.from_release(None))
 
 
+class AutostartTest(unittest.TestCase):
+    def test_file_roundtrip(self):
+        import os
+        import tempfile
+        from wt_myhangar import autostart
+        with tempfile.TemporaryDirectory() as folder:
+            old = os.environ.get("XDG_CONFIG_HOME")
+            os.environ["XDG_CONFIG_HOME"] = folder
+            try:
+                self.assertFalse(autostart.enabled())
+                autostart.set_enabled(True, "wt-myhangar")
+                text = autostart.path().read_text()
+                self.assertIn("Exec=wt-myhangar --background", text)
+                self.assertTrue(autostart.enabled())
+                autostart.set_enabled(False)
+                self.assertFalse(autostart.path().exists())
+                autostart.set_enabled(False)                      # sans erreur s'il n'existe plus
+            finally:
+                os.environ.pop("XDG_CONFIG_HOME") if old is None else os.environ.__setitem__("XDG_CONFIG_HOME", old)
+
+
 class PlannerDataTest(unittest.TestCase):
     def test_bundled_file_and_user_override(self):
         import json

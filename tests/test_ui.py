@@ -27,5 +27,18 @@ class ComboTest(unittest.TestCase):
         self.assertEqual(calls, ["c", "b"])
 
 
+class TrayLayoutTest(unittest.TestCase):
+    def test_layout_lists_the_entries(self):
+        try:
+            from wt_myhangar import tray
+        except ImportError:
+            self.skipTest("PyGObject indisponible")
+        root = tray.layout([("Open", None), ("Quit", None)])
+        self.assertEqual(root[0], 0)
+        self.assertEqual([child.unpack()[0] for child in root[2]], [1, 2])
+        self.assertEqual([child.unpack()[1]["label"] for child in root[2]], ["Open", "Quit"])
+        self.assertEqual(tray.layout([("Open", None)], depth=0)[2], [])
+
+
 if __name__ == "__main__":
     unittest.main()

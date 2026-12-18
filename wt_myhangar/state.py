@@ -7,6 +7,8 @@ from .net import atomic_write
 DEFAULTS = {
     "language": "en",
     "accent": "orange",
+    "background": False,     # la fermeture de la fenêtre garde l'application active en arrière-plan
+    "tray": False,           # icône dans la zone de notification (avec l'arrière-plan)
     "scheme": "system",      # thème : system, light ou dark
     "notify": True,          # notifications du bureau (actualités, changement d'estimation)
     "news_seen": None,       # identifiants d'actualités déjà vues ; None = première utilisation

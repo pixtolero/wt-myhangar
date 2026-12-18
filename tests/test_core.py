@@ -195,6 +195,18 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(series[-1][2], 70000)                            # la prévision s'arrête à l'objectif
         self.assertEqual(g.progress_series([], 100, 10, day), [])
 
+    def test_matchmaking_evolution(self):
+        from wt_myhangar.core import matchmaking as mm
+        battles = [{"time": 300, "mine": 12, "top": 12}, {"time": 100, "mine": 12, "top": 15},
+                   {"time": 200, "mine": 15, "top": 15}]
+        points = mm.evolution(battles, window=2)
+        self.assertEqual([p[0] for p in points], [100, 200, 300])
+        self.assertEqual(points[0][1], 5.0)                   # rang 12 = BR 5.0
+        self.assertAlmostEqual(points[1][1], 5.5)             # moyenne de BR 5.0 et 6.0
+        self.assertAlmostEqual(points[1][2], 0.5)             # écart moyen : +1.0 puis 0
+        self.assertAlmostEqual(points[2][1], 5.5)             # fenêtre glissante : BR 6.0 puis 5.0
+        self.assertEqual(mm.evolution([]), [])
+
     def test_predict_needs_history(self):
         self.assertEqual(predict.next_updates([], dt.date(2026, 12, 1)), [])
 

@@ -9,6 +9,8 @@ from ..config import RELEASES_API
 from ..core import alerts, appupdate, backup, meta, predict
 from ..i18n import N_, tr
 from ..state import State
+from .. import autostart
+from ..tray import Tray
 from .gi_setup import Adw, Gdk, Gio, GLib, GObject, Gtk
 from .bombing_page import BombingPage
 from .career_page import CareerPage
@@ -61,6 +63,8 @@ class Window(Adw.ApplicationWindow):
         self.ctx = ctx or Context()
         app.apply_accent(self.ctx.state["accent"])
         app.apply_scheme(self.ctx.state["scheme"])
+        app.apply_background(self.ctx.state)
+        self.connect("close-request", self.close_requested)
         self.pages, self.current, self.badges = {}, "grind", {}
         self.news_ids, self.announced = [], set()
         self.load_id = 0
@@ -94,6 +98,7 @@ class Window(Adw.ApplicationWindow):
         menu.append(tr("Import my data…"), "app.import-data")
         menu.append(tr("Preferences"), "app.preferences")
         menu.append(tr("About My Hangar"), "app.about")
+        menu.append(tr("Quit"), "app.quit")
         side_header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True,
                                             tooltip_text=tr("Main menu")))
         search_button = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text=tr("Search tabs (Ctrl+F)"))
@@ -203,6 +208,13 @@ class Window(Adw.ApplicationWindow):
 
     def check_news(self):
         run_async(load_news, self.news_checked, lambda _error: None)
+
+    def close_requested(self, *_):
+        """En mode arrière-plan, fermer la fenêtre la cache : veille et notifications continuent."""
+        if self.get_application().should_hide():
+            self.set_visible(False)
+            return True
+        return False
 
     def first_update_check(self):
         self.check_updates()
@@ -411,6 +423,7 @@ class Application(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.prefs = None
+        self.quitting, self.start_hidden, self.held, self.tray = False, False, False, None
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -426,7 +439,7 @@ class Application(Adw.Application):
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self.apply_accent())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        for name, callback, accels in (("quit", lambda *_: self.quit(), ["<Control>q"]),
+        for name, callback, accels in (("quit", self.quit_app, ["<Control>q"]),
                                        ("about", self.about, ["F1"]),
                                        ("preferences", self.preferences, ["<Control>comma"]),
                                        ("refresh", self.refresh, ["<Control>r", "F5"]),
@@ -526,7 +539,42 @@ class Application(Adw.Application):
             window.open_release()
 
     def do_activate(self):
-        (self.get_active_window() or Window(self)).present()
+        window = self.window()
+        if window is None:
+            window = Window(self)
+            if self.start_hidden and window.ctx.state["background"]:
+                self.start_hidden = False           # lancé au démarrage de la session : reste caché
+                return
+        window.present()
+
+    # ---- Arrière-plan et zone de notification
+    def should_hide(self) -> bool:
+        return self.held and not self.quitting
+
+    def quit_app(self, *_):
+        self.quitting = True
+        if self.tray:
+            self.tray.stop()
+        self.quit()
+
+    def show_window(self):
+        (self.window() or Window(self)).present()
+
+    def apply_background(self, state):
+        """Garde l'application vivante quand la fenêtre est cachée, et gère l'icône de notification."""
+        if state["background"] and not self.held:
+            self.hold()
+            self.held = True
+        elif not state["background"] and self.held:
+            self.release()
+            self.held = False
+        if self.tray:
+            self.tray.stop()
+            self.tray = None
+        if state["background"] and state["tray"]:
+            self.tray = Tray(APP_ID, "My Hangar", f"{APP_ID}-symbolic", str(Path(__file__).parents[1] / "assets" / "icons"),
+                             [(tr("Open My Hangar"), self.show_window), (tr("Quit"), self.quit_app)], self.show_window)
+            self.tray.start()
 
     def preferences(self, *_):
         """Préférences (libadwaita 1.5 : Adw.PreferencesDialog, attaché à la fenêtre principale)."""
@@ -577,8 +625,36 @@ class Application(Adw.Application):
         now.connect("clicked", check_now)
         updates.add(action_row(tr("Check for updates"), f"v{__version__}", now))
 
+        background = Adw.PreferencesGroup(title=tr("Background"))
+        tray_row = switch(tr("Show a tray icon"), state["tray"], lambda value: tray_toggled(value),
+                          tr("Needs a desktop with a system tray: KDE Plasma, or GNOME with the AppIndicator extension"))
+        login_row = switch(tr("Start at login"), autostart.enabled(), lambda value: autostart.set_enabled(value),
+                           tr("Starts hidden in the background"))
+
+        def tray_toggled(value):
+            state["tray"] = value
+            self.apply_background(state)
+
+        def background_toggled(value):
+            state["background"] = value
+            if not value:
+                autostart.set_enabled(False)
+                login_row.set_active(False)
+            tray_row.set_sensitive(value and True)
+            login_row.set_sensitive(value and autostart.available())
+            self.apply_background(state)
+
+        background.add(switch(tr("Keep running in the background"), state["background"], background_toggled,
+                              tr("Closing the window keeps notifications and update checks running; open the app "
+                                 "again or click a notification to bring the window back")))
+        background.add(tray_row)
+        if autostart.available():
+            background.add(login_row)
+        tray_row.set_sensitive(state["background"])
+        login_row.set_sensitive(state["background"])
+
         page = Adw.PreferencesPage(icon_name="preferences-system-symbolic", title=tr("Preferences"))
-        for group in (appearance, alerts_group, updates):
+        for group in (appearance, alerts_group, background, updates):
             page.add(group)
         dialog.add(page)
         dialog.connect("closed", lambda _d: setattr(self, "prefs", None))
@@ -648,7 +724,10 @@ def main(argv):
     if sys.stderr is not None:
         faulthandler.enable()      # trace Python en cas de plantage
     watch_freezes()
+    application = Application()
+    application.start_hidden = "--background" in argv      # lancement automatique à l'ouverture de session
+    argv = [arg for arg in argv if arg != "--background"]
     try:
-        return Application().run(argv)
+        return application.run(argv)
     finally:
         faulthandler.cancel_dump_traceback_later()

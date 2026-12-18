@@ -35,16 +35,18 @@ class Chart(Gtk.DrawingArea):
 
     def __init__(self):
         super().__init__(height_request=190, hexpand=True, css_classes=["card"])
-        self.points, self.top, self.text, self.hover, self.guide = [], 1, str, None, None
+        self.points, self.top, self.text, self.hover, self.guide, self.low = [], 1, str, None, None, 0
         self.set_draw_func(self.draw)
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", lambda _c, x, _y: self.set_hover(self.nearest(x)))
         motion.connect("leave", lambda _c: self.set_hover(None))
         self.add_controller(motion)
 
-    def fill(self, points, top, text, guide=None):
-        """`guide` : valeurs d'une seconde courbe pointillée (prévision), une par point."""
-        self.points, self.top, self.text, self.hover, self.guide = points, top, text, None, guide
+    def fill(self, points, top, text, guide=None, low=0):
+        """`guide` : valeurs d'une seconde courbe pointillée (prévision), une par point.
+
+        L'axe vertical va de `low` à `top`."""
+        self.points, self.top, self.text, self.hover, self.guide, self.low = points, top, text, None, guide, low
         self.set_tooltip_text(None)
         self.queue_draw()
 
@@ -105,11 +107,11 @@ class Chart(Gtk.DrawingArea):
             cr.move_to(left, y)
             cr.line_to(right, y)
             cr.stroke()
-            label(left - 8, y + 4, self.text(share * self.top), 1.0)
+            label(left - 8, y + 4, self.text(self.low + share * (self.top - self.low)), 1.0)
         count = len(self.points)
 
         def place(index, value):
-            return self.x_of(index, width), bottom - min(value / self.top, 1) * (bottom - top)
+            return self.x_of(index, width), bottom - max(0, min((value - self.low) / (self.top - self.low), 1)) * (bottom - top)
 
         # Zone légère sous chaque tronçon continu, puis le trait.
         segments, current = [], []

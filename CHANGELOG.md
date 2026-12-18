@@ -13,6 +13,11 @@ All notable changes to My Hangar are listed here. The format follows
   the preferences already translated, instead of closing them.
 
 ### Added
+- Background mode (Preferences): closing the window hides it and keeps notifications and update
+  checks running; an optional tray icon (StatusNotifierItem, monochrome symbolic icon) with an
+  Open/Quit menu; optional start at login (`wt-myhangar --background`). New "Quit" entry in the menu.
+- Matchmaking: charts of the average BR played and of the average BR spread over time (moving average
+  over the last 20 battles), like the charts of the Statistics tab.
 - AppStream metadata (`data/io.github.wt_myhangar.MyHangar.metainfo.xml`): description, screenshots
   and releases for GNOME Software, KDE Discover and Flathub; installed by `make install` and
   included in the RPM. A test keeps its first release in sync with the version.

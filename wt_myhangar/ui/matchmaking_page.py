@@ -1,14 +1,17 @@
 import datetime as dt
+import math
 
 from ..core import matchmaking
 from ..gamedata import br_from_economic
 from ..i18n import N_, options, tr
+from .career_page import Chart
 from .gi_setup import Adw, Gtk
 from .replay_page import ReplayPage
 from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
 
 BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
 STEP_NAMES = (N_("Top of the match (+0.0)"), "+0.3", "+0.7", N_("Full uptier (+1.0 or more)"))
+WINDOW = 20
 STATUS = {"success": N_("Victory"), "fail": N_("Defeat")}
 
 
@@ -39,7 +42,11 @@ class MatchmakingPage(ReplayPage):
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
         self.add(tr("Overview"), self.note, self.tiles)
         self.steps, self.brackets, self.recent = Rows(), Rows(), Rows()
+        self.br_chart, self.spread_chart = Chart(), Chart()
         self.details = [self.add(tr("BR spread"), self.steps),
+                        self.add(tr("BR played over time"), self.br_chart,
+                                 description=tr("Moving average over the last {n} battles", n=WINDOW)),
+                        self.add(tr("BR spread over time"), self.spread_chart),
                         self.add(tr("By your BR"), self.brackets),
                         self.add(tr("Latest battles"), self.recent)]
 
@@ -66,6 +73,15 @@ class MatchmakingPage(ReplayPage):
                          (tr("top of the match"), percent(total["top"]), "mm-0"),
                          (tr("full uptiers"), percent(total["full"]), "mm-3"),
                          (tr("kills / deaths"), "—" if total["kd"] is None else f"{total['kd']:.2f}")])
+
+        points = matchmaking.evolution(shown, WINDOW)
+        brs = [br for _t, br, _s in points]
+        low = math.floor(min(brs))
+        self.br_chart.fill([(t, br) for t, br, _s in points], max(low + 1, math.ceil(max(brs))),
+                           lambda v: f"{v:.1f}", low=low)
+        spreads = [s for _t, _b, s in points]
+        self.spread_chart.fill([(t, s) for t, _b, s in points], max(1.0, math.ceil(max(spreads) * 2) / 2),
+                               lambda v: f"+{v:.1f}")
 
         rows = []
         for number, (name, part) in enumerate(zip(STEP_NAMES, matchmaking.by_step(shown))):

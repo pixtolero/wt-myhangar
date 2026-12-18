@@ -101,6 +101,18 @@ calculation settings in one JSON file; **Import my data…** loads it back on
 another computer (with an **Undo** button). Language, accent colour and
 notification settings stay local to each machine.
 
+## Background mode and tray icon
+
+In **Preferences → Background** you can keep My Hangar running when you close the window: the
+window is only hidden, so desktop notifications and update checks continue. Launch the app
+again, or click a notification, to bring the window back; **Quit** (Ctrl+Q) really stops it.
+Two more options need that mode:
+
+- **Show a tray icon**: a monochrome (symbolic) icon with *Open My Hangar* and *Quit*, using the
+  StatusNotifierItem protocol. KDE Plasma shows it natively; GNOME needs the AppIndicator extension.
+- **Start at login**: writes an XDG autostart entry that runs `wt-myhangar --background`
+  (hidden). Not available in the Flatpak, which cannot write to the host's autostart folder.
+
 ## Update check
 
 At startup and every six hours, My Hangar asks the GitHub API for the latest release of
