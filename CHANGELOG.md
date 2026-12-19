@@ -5,6 +5,19 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Battle History, from data already in your replays: your place by score among all players and your share of
+  your team's score; kills by type (air, ground, naval, bots), assists, zone captures, damage awards, missiles
+  evaded, shells intercepted and team kills; results alone or in a squad of 2 or 3+, and with regular
+  squadmates; results when your team is weaker, equal or stronger than the enemy (average economic rank).
+  Place, squad size and kill types are also in the CSV export.
+
+### Changed
+- The replay cache is rebuilt once to read the new fields. Names of squadmates are kept only in that
+  local cache.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

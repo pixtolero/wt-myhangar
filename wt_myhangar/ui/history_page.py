@@ -1,7 +1,7 @@
 import datetime as dt
 from pathlib import Path
 
-from ..core import habits, history, matchmaking
+from ..core import habits, history, matchmaking, standing
 from ..gamedata import MODES, NATIONS, br_from_economic
 from ..i18n import N_, options, tr
 from .gi_setup import GLib, Gtk
@@ -15,6 +15,14 @@ SLOTS = {"night": N_("Night (0–6 h)"), "morning": N_("Morning (6–12 h)"), "a
          "evening": N_("Evening (18–24 h)")}
 WEEKDAYS = (N_("Monday"), N_("Tuesday"), N_("Wednesday"), N_("Thursday"), N_("Friday"), N_("Saturday"),
             N_("Sunday"))
+STRENGTH = {"weaker": N_("Your team is weaker"), "even": N_("Teams about equal"),
+            "stronger": N_("Your team is stronger")}
+SQUAD = {1: N_("Alone"), 2: N_("Squad of 2"), 3: N_("Squad of 3 or more")}
+COMBAT = (("air", N_("air kills")), ("ground", N_("ground kills")), ("naval", N_("naval kills")),
+          ("bots", N_("bot kills")), ("assists", N_("assists")), ("captures", N_("zone captures")),
+          ("zone_damage", N_("zone damage")), ("award_damage", N_("damage awards")),
+          ("evades", N_("missiles evaded")), ("intercepts", N_("shells intercepted")),
+          ("team_kills", N_("team kills")))
 RESULTS = {"success": N_("Victory"), "fail": N_("Defeat"), "other": N_("No result")}
 
 
@@ -50,6 +58,8 @@ class HistoryPage(ReplayPage):
         self.maps, self.kinds, self.battles = Rows(), Rows(), Rows()
         self.map_note = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
         self.streak_tiles, self.slots, self.days = Tiles(), Rows(), Rows()
+        self.place_tiles, self.combat_tiles = Tiles(), Tiles()
+        self.squads, self.mates, self.strength = Rows(), Rows(), Rows()
         self.more = Gtk.Button(label=tr("Show more"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.more.connect("clicked", self.show_more)
         self.maps_group = self.add(tr("By map"), self.maps,
@@ -57,6 +67,16 @@ class HistoryPage(ReplayPage):
         self.maps_group.add(self.map_note)
         self.kinds_group = self.add(tr("By game type"), self.kinds)
         self.habit_groups = [
+            self.add(tr("Standing in the match"), self.place_tiles,
+                     description=tr("Your place by score among all players of the battle, and your share of your team's score.")),
+            self.add(tr("Kills and objectives"), self.combat_tiles, description=tr("Average per battle.")),
+            self.add(tr("Alone or in a squad"), self.squads,
+                     description=tr("Squads formed by the game count as well as the ones you made.")),
+            self.add(tr("Regular squadmates"), self.mates,
+                     description=tr("Players you were squadded with in at least {n} battles.", n=standing.REGULAR_MIN)),
+            self.add(tr("Team strength"), self.strength,
+                     description=tr("Average rank of your team compared with the enemy team; 1 rank is about 0.33 BR. "
+                                    "Only counted when enough players are known.")),
             self.add(tr("Streaks"), self.streak_tiles),
             self.add(tr("By time of day"), self.slots, description=tr("Your local time, at the start of the battle.")),
             self.add(tr("By day of week"), self.days)]
@@ -152,6 +172,24 @@ class HistoryPage(ReplayPage):
 
         self.kinds.fill(self.summary_row(tr(KINDS.get(kind, N_("Other"))), part) for kind, part in history.by_kind(shown))
 
+        place = standing.placement(shown)
+        if place["battles"]:
+            self.place_tiles.fill([(tr("average place"), f"{place['place']:.1f} / {place['players']:.0f}"),
+                                   (tr("average place in % of players (lower is better)"), f"{place['top_pct']:.0f} %"),
+                                   (tr("best place"), str(place["best"])),
+                                   (tr("top 3 of your team"), f"{place['team_top3']:.0f} %"),
+                                   (tr("first of your team"), f"{place['team_first']:.0f} %"),
+                                   (tr("share of team score"), f"{place['share']:.1f} %")])
+        else:
+            self.place_tiles.fill([])
+        average = standing.combat(shown)
+        self.combat_tiles.fill([(tr(label), (fmt(average[key]) if average[key] >= 100 else f"{average[key]:.1f}")) for key, label in COMBAT if average.get(key)])
+        self.squads.fill((self.summary_row(tr(SQUAD[size]), part) for size, part in standing.squad_split(shown)))
+        self.mates.fill((self.summary_row(name, part) for name, part in standing.regulars(shown)),
+                        tr("No squadmate played with you often enough yet."))
+        self.strength.fill((self.summary_row(tr(STRENGTH[key]), part) for key, part in standing.by_strength(shown)),
+                           tr("Too few players are known in these replays."))
+
         run = habits.streaks(shown)
         current = tr("wins in a row") if run["current_kind"] == "success" else tr("defeats in a row")
         self.streak_tiles.fill([(current, str(run["current"]), "mm-0" if run["current_kind"] == "success" else "mm-3"),
@@ -168,6 +206,8 @@ class HistoryPage(ReplayPage):
             title = (f"{place + ' · ' if place else ''}BR {br_text(br_from_economic(battle['mine']))} → "
                      f"{br_text(br_from_economic(battle['top']))} · {tr(STATUS.get(battle['status'], N_('No result')))}")
             text = when + " · " + tr(MODES[battle["mode"]]) if battle["mode"] is not None else when
+            if battle.get("place"):
+                text += " · " + tr("place {place} of {players}", place=battle["place"], players=battle["players"])
             text += " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=battle["kills"],
                                deaths=battle["deaths"], score=fmt(battle["score"]))
             spread = matchmaking.spread(battle)

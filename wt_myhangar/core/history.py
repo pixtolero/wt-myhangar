@@ -119,13 +119,16 @@ def to_csv(data, battles: list) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["date", "mode", "nation", "branch", "map", "game_type", "my_br", "top_br", "br_spread",
-                     "result", "kills", "deaths", "assists", "score", "lineup"])
+                     "result", "kills", "deaths", "assists", "score", "place", "players", "team_place", "squad_size",
+                     "air_kills", "ground_kills", "naval_kills", "ai_kills", "captures", "team_kills", "lineup"])
     for b in sorted(battles, key=lambda b: b["time"]):
         mode = MODES[b["mode"]] if b["mode"] is not None else ""
         writer.writerow([dt.datetime.fromtimestamp(b["time"]).strftime("%Y-%m-%d %H:%M:%S"), mode, _safe(b["nation"]),
                          matchmaking.branch_of(data, b["vehicles"]), _safe(b.get("map", "")), b.get("kind", ""),
                          f"{played_br(b):.1f}", f"{br_from_economic(b['top']):.1f}",
                          f"{matchmaking.spread(b):.1f}", b["status"], b["kills"], b["deaths"], b["assists"],
-                         b["score"], _safe("; ".join(data.vehicles[v].name if v in data.vehicles else v
+                         b["score"], b.get("place", ""), b.get("players", ""), b.get("team_place", ""),
+                         b.get("squad", ""), b.get("air", ""), b.get("ground", ""), b.get("naval", ""),
+                         b.get("bots", ""), b.get("captures", ""), b.get("team_kills", ""), _safe("; ".join(data.vehicles[v].name if v in data.vehicles else v
                                                      for v in b["vehicles"]))])
     return out.getvalue()

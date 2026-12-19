@@ -138,6 +138,39 @@ def _listed(value) -> list:
     return value if isinstance(value, list) else [value]
 
 
+def _average(values: list):
+    return round(sum(values) / len(values), 2) if values else None
+
+
+def _standing(results, author, players, me) -> dict:
+    """Place dans la partie, escouade, force des équipes et détail des kills et objectifs."""
+    team = me.get("team")
+    everyone = [p for p in _listed(results.get("player")) if isinstance(p, dict) and p.get("team") in (1, 2)]
+    mine = next((p for p in everyone if str(p.get("userId")) == author), {})
+    score = _number(mine.get("score"))
+    mates = [p for p in everyone if p.get("team") == mine.get("team")]
+    team_score = sum(_number(p.get("score")) for p in mates)
+    squad_id = mine.get("squadId")
+    squad = [p for p in mates if squad_id and p.get("squadId") == squad_id and str(p.get("userId")) != author]
+    allies = [q.get("mrank") for q in players if q.get("team") == team and isinstance(q.get("mrank"), int)]
+    enemies = [q.get("mrank") for q in players if q.get("team") not in (team, 0) and isinstance(q.get("mrank"), int)]
+    place = lambda group: 1 + sum(_number(p.get("score")) > score for p in group)
+    return {
+        "players": len(everyone), "place": place(everyone) if mine else 0, "team_place": place(mates) if mine else 0,
+        "team_players": len(mates), "share": round(100 * score / team_score, 1) if team_score > 0 else 0.0,
+        "squad": 1 + len(squad) if squad_id and squad else 1,
+        "mates": [[str(p.get("userId")), str(p.get("name", ""))] for p in squad],
+        "ally_rank": _average(allies), "ally_n": len(allies),
+        "enemy_rank": _average(enemies), "enemy_n": len(enemies),
+        "air": _number(mine.get("kills")), "ground": _number(mine.get("groundKills")),
+        "naval": _number(mine.get("navalKills")),
+        "bots": sum(_number(mine.get(k)) for k in ("aiKills", "aiGroundKills", "aiNavalKills")),
+        "team_kills": _number(mine.get("teamKills")), "captures": _number(mine.get("captureZone")),
+        "zone_damage": _number(mine.get("damageZone")), "award_damage": _number(mine.get("awardDamage")),
+        "evades": _number(mine.get("missileEvades")), "intercepts": _number(mine.get("shellIntgerceptions")),
+    }
+
+
 def _battle(header, results, author, players, me):
     """Résultat d'une partie, ou None si le BR de matchmaking n'est pas indiqué."""
     ranks = [p.get("mrank") for p in players if isinstance(p.get("mrank"), int)]
@@ -158,6 +191,7 @@ def _battle(header, results, author, players, me):
         "deaths": _number(stats.get("deaths")),
         "assists": _number(stats.get("assists")),
         "score": _number(stats.get("score")),
+        **_standing(results, author, players, me),
     }
 
 
@@ -189,7 +223,7 @@ def read_replay(path: Path):
 def scan(folder, progress=lambda done, total: None) -> dict:
     """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
     files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-5.json"
+    cache_path = CACHE_DIR / "replays-6.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

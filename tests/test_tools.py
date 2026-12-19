@@ -418,3 +418,63 @@ class HabitsRecapTest(unittest.TestCase):
         for text, kind in ((b"air_ground_Conq", "conquest"), (b"domination", "domination"), (b"", "other")):
             header[0x3C8:0x3C8 + 40] = text.ljust(40, b"\0")
             self.assertEqual(replays.kind_of(bytes(header)), kind)
+
+
+class StandingTest(unittest.TestCase):
+    @staticmethod
+    def battle(**fields):
+        base = {"time": 1, "mode": 1, "nation": "usa", "mine": 12, "top": 12, "status": "success", "kills": 1,
+                "deaths": 1, "assists": 0, "score": 100, "vehicles": [], "players": 32, "place": 10,
+                "team_place": 5, "team_players": 16, "share": 6.0, "squad": 1, "mates": [], "ally_rank": 38.0,
+                "ally_n": 16, "enemy_rank": 38.0, "enemy_n": 16, "air": 1, "ground": 2, "naval": 0, "bots": 0,
+                "team_kills": 0, "captures": 0, "zone_damage": 0, "award_damage": 0, "evades": 0, "intercepts": 0}
+        return {**base, **fields}
+
+    def test_placement(self):
+        from wt_myhangar.core import standing
+        battles = [self.battle(place=1, team_place=1, share=30.0), self.battle(place=20, team_place=10, share=2.0),
+                   {"status": "success"}]                  # replay ancien sans place : ignoré
+        result = standing.placement(battles)
+        self.assertEqual((result["battles"], result["best"], result["team_first"], result["team_top3"]), (2, 1, 50, 50))
+        self.assertEqual(result["place"], 10.5)
+        self.assertEqual(standing.placement([])["battles"], 0)
+
+    def test_squad_and_regulars(self):
+        from wt_myhangar.core import standing
+        mate = [["7", "Alice"]]
+        battles = [self.battle(squad=2, mates=mate), self.battle(squad=2, mates=mate, status="fail"),
+                   self.battle(squad=2, mates=mate), self.battle(squad=4, mates=[["8", "Bob"]]), self.battle()]
+        self.assertEqual([(s, p["battles"]) for s, p in standing.squad_split(battles)], [(1, 1), (2, 3), (3, 1)])
+        regulars = standing.regulars(battles)
+        self.assertEqual([(n, p["battles"]) for n, p in regulars], [("Alice", 3)])      # Bob : 1 seul combat
+
+    def test_strength(self):
+        from wt_myhangar.core import standing
+        weak = self.battle(ally_rank=37.0, enemy_rank=38.5)
+        even = self.battle(ally_rank=38.4, enemy_rank=38.0)
+        strong = self.battle(ally_rank=40.0, enemy_rank=38.0)
+        unknown = self.battle(enemy_n=2)
+        self.assertIsNone(standing.strength_gap(unknown))
+        self.assertEqual([k for k, _p in standing.by_strength([strong, weak, even, unknown])],
+                         ["weaker", "even", "stronger"])
+
+    def test_combat_average(self):
+        from wt_myhangar.core import standing
+        average = standing.combat([self.battle(air=2, captures=1), self.battle(air=0, captures=0)])
+        self.assertEqual((average["air"], average["captures"], average["ground"]), (1, 0.5, 2))
+        self.assertEqual(standing.combat([{"status": "success"}]), {})
+
+    def test_replay_fields(self):
+        from wt_myhangar import replays
+
+        def player(uid, team, score, squad, **extra):
+            return {"userId": str(uid), "name": f"p{uid}", "team": team, "score": score, "squadId": squad, **extra}
+        results = {"player": [player(1, 1, 500, 10, kills=2, groundKills=1, aiKills=3, captureZone=1),
+                              player(2, 1, 300, 10), player(3, 1, 200, 0), player(4, 2, 900, 20),
+                              player(5, 2, 100, 21), player(6, 0, 50, 0)]}
+        info = [{"id": i, "team": 1 if i < 4 else 2, "mrank": 30 + i} for i in range(1, 6)]
+        extra = replays._standing(results, "1", info, {"team": 1})
+        self.assertEqual((extra["players"], extra["place"], extra["team_place"], extra["team_players"]), (5, 2, 1, 3))
+        self.assertEqual((extra["squad"], extra["mates"], extra["share"]), (2, [["2", "p2"]], 50.0))
+        self.assertEqual((extra["air"], extra["ground"], extra["bots"], extra["captures"]), (2, 1, 3, 1))
+        self.assertEqual((extra["ally_rank"], extra["ally_n"], extra["enemy_rank"], extra["enemy_n"]), (32.0, 3, 34.5, 2))
