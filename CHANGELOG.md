@@ -5,7 +5,7 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-19
 
 ### Added
 - Battle History: game type (domination, conquest, battle) read from the replay, with its own filter and
