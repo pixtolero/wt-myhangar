@@ -350,3 +350,71 @@ class HistoryBalanceTest(unittest.TestCase):
         self.assertEqual(replays.map_of(bytes(header)), "soviet_range")
         header[8:8 + 20] = b"levels/avn_fiji.bin\0".ljust(20, b"\0")
         self.assertEqual(replays.map_of(bytes(header)), "fiji")
+
+
+class HabitsRecapTest(unittest.TestCase):
+    @staticmethod
+    def battle(when, status, map_id="berlin", kind="domination"):
+        import datetime as dt
+        return {"time": dt.datetime(*when).timestamp(), "mode": 1, "nation": "usa", "mine": 12, "top": 14,
+                "status": status, "kills": 1, "deaths": 1, "assists": 0, "score": 100, "vehicles": [],
+                "map": map_id, "kind": kind}
+
+    def test_streaks(self):
+        from wt_myhangar.core import habits
+        seq = ["success", "success", "fail", "", "fail", "fail", "fail", "success"]
+        battles = [self.battle((2026, 12, 1, 10, i), s) for i, s in enumerate(seq)]
+        run = habits.streaks(battles)
+        self.assertEqual((run["current"], run["current_kind"], run["wins"], run["losses"]), (1, "success", 2, 4))   # la partie sans résultat ne coupe pas une série
+        self.assertEqual(habits.streaks([])["current"], 0)
+
+    def test_slots_and_days(self):
+        from wt_myhangar.core import habits
+        battles = [self.battle((2026, 12, 19, 23, 0), "success"),    # samedi soir
+                   self.battle((2026, 12, 19, 2, 0), "fail"),        # samedi nuit
+                   self.battle((2026, 12, 20, 13, 0), "success")]    # dimanche après-midi
+        self.assertEqual([k for k, _p in habits.by_slot(battles)], ["night", "afternoon", "evening"])
+        self.assertEqual([(d, p["battles"]) for d, p in habits.by_weekday(battles)], [(5, 2), (6, 1)])
+
+    def test_map_ranking_needs_enough_battles(self):
+        from wt_myhangar.core import history
+        good = [self.battle((2026, 12, 1, 10, i), "success", "fiji") for i in range(5)]
+        bad = [self.battle((2026, 12, 2, 10, i), "fail", "berlin") for i in range(4)] \
+            + [self.battle((2026, 12, 2, 11, 0), "success", "berlin")]
+        few = [self.battle((2026, 12, 3, 10, i), "fail", "rare") for i in range(2)]
+        best, worst = history.map_extremes(good + bad + few)
+        self.assertEqual((best[0], worst[0]), ("fiji", "berlin"))
+        self.assertEqual([n for n, _p in history.weak_maps(good + bad + few)], ["berlin"])
+        self.assertEqual(history.map_extremes(good), (None, None))
+        self.assertEqual(history.by_kind(good)[0][0], "domination")
+        self.assertEqual(len(history.select(None, good + bad, kind="conquest")), 0)
+
+    def test_recap(self):
+        import datetime as dt
+        from wt_myhangar.core import recap
+        now = dt.datetime(2026, 12, 20, 12, 0)
+        battles = [self.battle((2026, 12, 19, 10, 0), "success", "fiji"), self.battle((2026, 12, 18, 10, 0), "fail", "fiji"),
+                   self.battle((2026, 12, 1, 10, 0), "success", "berlin")]          # trop ancien
+        log = [{"vehicle": "a", "date": "2026-12-10", "rp": 1000}, {"vehicle": "a", "date": "2026-12-19", "rp": 4000},
+               {"vehicle": "b", "date": "2026-12-18", "rp": 500}, {"vehicle": "b", "date": "2026-12-19", "rp": 900},
+               {"vehicle": "c", "date": "2026-12-01", "rp": 70}]
+        week = recap.week(battles, log, now)
+        self.assertEqual((week["battles"], week["win_rate"], week["top_map"]), (2, 50, "fiji"))
+        self.assertEqual(week["rp"], 3000 + 400)       # « b » n'a pas de point avant la semaine : on part de son premier relevé
+        self.assertEqual(recap.week([], [], now)["battles"], 0)
+
+    def test_csv_and_kind(self):
+        import csv
+        import io
+        from wt_myhangar import replays
+        from wt_myhangar.core import history
+        battle = self.battle((2026, 12, 19, 10, 0), "success", "=cmd")
+        battle["vehicles"] = ["x"]
+        rows = list(csv.reader(io.StringIO(history.to_csv(HistoryBalanceTest().data(), [battle]))))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][4], "'=cmd")             # pas de formule dans un tableur
+        self.assertEqual(rows[1][-1], "x")
+        header = bytearray(1224)
+        for text, kind in ((b"air_ground_Conq", "conquest"), (b"domination", "domination"), (b"", "other")):
+            header[0x3C8:0x3C8 + 40] = text.ljust(40, b"\0")
+            self.assertEqual(replays.kind_of(bytes(header)), kind)

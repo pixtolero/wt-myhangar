@@ -4,9 +4,9 @@ import json
 import sys
 from pathlib import Path
 
-from .. import APP_ID, __version__, gamedata, i18n, net, stats
+from .. import APP_ID, __version__, gamedata, i18n, net, replays, stats
 from ..config import RELEASES_API
-from ..core import alerts, appupdate, backup, meta, predict
+from ..core import alerts, appupdate, backup, history, meta, predict, recap
 from ..i18n import N_, tr
 from ..state import State
 from .. import autostart
@@ -164,7 +164,10 @@ class Window(Adw.ApplicationWindow):
         self.news_timer = GLib.timeout_add_seconds(1800, self.periodic_news_check)
         # Nouvelle version de l'application : peu après le démarrage, puis toutes les 6 heures.
         self.update_timers = [GLib.timeout_add_seconds(15, self.first_update_check),
-                              GLib.timeout_add_seconds(6 * 3600, self.periodic_update_check)]
+                              GLib.timeout_add_seconds(6 * 3600, self.periodic_update_check),
+                              # Récapitulatif du dimanche : on regarde peu après le démarrage, puis toutes les 2 heures.
+                              GLib.timeout_add_seconds(45, self.first_recap_check),
+                              GLib.timeout_add_seconds(2 * 3600, self.periodic_recap_check)]
         self.connect("destroy", lambda *_: [GLib.source_remove(t) for t in (self.news_timer, *self.update_timers)])
 
     def section_header(self, row, before):
@@ -316,6 +319,59 @@ class Window(Adw.ApplicationWindow):
                 note.set_default_action("app.show-predictions")
                 app.send_notification("estimate", note)
 
+    def first_recap_check(self):
+        self.check_recap()
+        return False
+
+    def periodic_recap_check(self):
+        self.check_recap()
+        return True
+
+    def check_recap(self, manual=False, say=None):
+        """Récapitulatif des 7 derniers jours : une fois par semaine, le dimanche (ou sur demande)."""
+        state, today = self.ctx.state, dt.date.today()
+        week = "%d-W%02d" % today.isocalendar()[:2]
+        if not manual and (not state["weekly_recap"] or today.weekday() != 6 or state["recap_seen"] == week):
+            return
+        folder = state.data.get("replay_dir") or replays.guess_folder()
+        say = say or self.toast
+
+        def work():
+            return replays.scan(folder) if folder else None
+
+        def done(found):
+            accounts = found["accounts"].values() if found else ()
+            account = max(accounts, key=lambda a: a["replays"], default=None)
+            result = recap.week(account["battles"] if account else [], state["grind_log"], dt.datetime.now())
+            if not manual:
+                state["recap_seen"] = week
+            if not result["battles"] and not result["rp"]:
+                if manual:
+                    say(tr("No battle or RP logged in the last 7 days."))
+                return
+            lines = []
+            if result["battles"]:
+                kd = "—" if result["kd"] is None else f"{result['kd']:.2f}"
+                rate = "—" if result["win_rate"] is None else f"{result['win_rate']:.0f} %"
+                lines.append(tr("{n} battles, {rate} wins, K/D {kd}", n=result["battles"], rate=rate, kd=kd))
+                if result["top_map"]:
+                    lines.append(tr("Most played map: {name}", name=history.map_name(result["top_map"])))
+            if result["rp"]:
+                lines.append(tr("+{rp} RP logged", rp=f"{result['rp']:,}".replace(",", " ")))
+            text = " · ".join(lines)
+            if manual or self.is_active():
+                say(tr("Last 7 days: {summary}", summary=text))
+                return
+            if not state["notify"]:
+                return
+            note = Gio.Notification.new(tr("Your week in War Thunder"))
+            note.set_body(text)
+            note.set_icon(Gio.ThemedIcon.new(APP_ID))
+            note.set_default_action("app.show-history")
+            self.get_application().send_notification("weekly-recap", note)
+
+        run_async(work, done, lambda _error: say(tr("Could not read the replays.")) if manual else None)
+
     def announce_detected(self, events):
         """Sortie d'une mise à jour ou premier devblog détectés dans les actualités : signalés une fois."""
         state = self.ctx.state
@@ -447,6 +503,7 @@ class Application(Adw.Application):
                                        ("preferences", self.preferences, ["<Control>comma"]),
                                        ("refresh", self.refresh, ["<Control>r", "F5"]),
                                        ("show-predictions", self.show_predictions, []),
+                                       ("show-history", self.show_history, []),
                                        ("check-updates", self.check_updates, []),
                                        ("open-release", self.open_release, []),
                                        ("export-data", self.export_data, []),
@@ -523,6 +580,12 @@ class Application(Adw.Application):
         window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
         if window:
             window.show("predictions")
+            window.present()
+
+    def show_history(self, *_):
+        window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        if window:
+            window.show("history")
             window.present()
 
     def refresh(self, *_):
@@ -619,6 +682,14 @@ class Application(Adw.Application):
         alerts_group.add(switch(tr("Desktop notifications"), state["notify"],
                                 lambda value: state.__setitem__("notify", value),
                                 tr("New official news and changes to the next update estimate")))
+        recap_button = Gtk.Button(label=tr("Show now"), valign=Gtk.Align.CENTER)
+        recap_button.connect("clicked", lambda _b: window.check_recap(
+            manual=True, say=lambda text: dialog.add_toast(Adw.Toast(title=text, timeout=6))))
+        recap_row = switch(tr("Weekly recap"), state["weekly_recap"],
+                           lambda value: state.__setitem__("weekly_recap", value),
+                           tr("On Sundays, a summary of your last 7 days: battles, win rate, most played map, RP logged"))
+        recap_row.add_suffix(recap_button)
+        alerts_group.add(recap_row)
 
         updates = Adw.PreferencesGroup(title=tr("Updates"))
         updates.add(switch(tr("Check for application updates"), state["check_updates"],

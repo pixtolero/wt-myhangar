@@ -120,6 +120,15 @@ def map_of(header: bytes) -> str:
     return name[4:] if name[:4] in ("avg_", "avn_", "avh_", "avl_") else name
 
 
+def kind_of(header: bytes) -> str:
+    """Type de partie : "domination", "conquest", "battle" ou "other" (champ texte à 0x3C8)."""
+    raw = header[BATTLE_CLASS:BATTLE_CLASS + 40].split(b"\0")[0].decode("ascii", "ignore").lower()
+    for name, marker in (("conquest", "conq"), ("domination", "dom"), ("battle", "bttl"), ("battle", "battle")):
+        if marker in raw:
+            return name
+    return "other"
+
+
 def _number(value) -> int:
     return value if isinstance(value, int) else 0
 
@@ -140,6 +149,7 @@ def _battle(header, results, author, players, me):
         "time": struct.unpack_from("<I", header, START_TIME)[0],
         "mode": MODES.get(header[DIFFICULTY] & 0x0F),
         "map": map_of(header),
+        "kind": kind_of(header),
         "nation": str(me.get("country", "")).removeprefix("country_"),
         "mine": me["mrank"],          # rang économique : 12 pour un BR 5.0
         "top": max(ranks),
@@ -179,7 +189,7 @@ def read_replay(path: Path):
 def scan(folder, progress=lambda done, total: None) -> dict:
     """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
     files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-4.json"
+    cache_path = CACHE_DIR / "replays-5.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

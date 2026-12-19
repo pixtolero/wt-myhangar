@@ -1,14 +1,20 @@
 import datetime as dt
+from pathlib import Path
 
-from ..core import history, matchmaking
+from ..core import habits, history, matchmaking
 from ..gamedata import MODES, NATIONS, br_from_economic
 from ..i18n import N_, options, tr
-from .gi_setup import Gtk
+from .gi_setup import GLib, Gtk
 from .matchmaking_page import BRANCHES, STATUS, coloured, level, percent
 from .replay_page import ReplayPage
 from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
 
 PAGE_SIZE = 40
+KINDS = {"domination": N_("Domination"), "conquest": N_("Conquest"), "battle": N_("Battle"), "other": N_("Other")}
+SLOTS = {"night": N_("Night (0–6 h)"), "morning": N_("Morning (6–12 h)"), "afternoon": N_("Afternoon (12–18 h)"),
+         "evening": N_("Evening (18–24 h)")}
+WEEKDAYS = (N_("Monday"), N_("Tuesday"), N_("Wednesday"), N_("Thursday"), N_("Friday"), N_("Saturday"),
+            N_("Sunday"))
 RESULTS = {"success": N_("Victory"), "fail": N_("Defeat"), "other": N_("No result")}
 
 
@@ -31,22 +37,60 @@ class HistoryPage(ReplayPage):
         self.br = Combo(tr("BR"), [everything], "", changed)
         self.result = Combo(tr("Result"), [everything, *options(RESULTS)], "", changed)
         self.map = Combo(tr("Map"), [everything], "", changed, search=True)
+        self.kind = Combo(tr("Game type"), [everything, *options(KINDS)], "", changed)
         self.vehicle = Combo(tr("Vehicle"), [everything], "", changed, search=True)
         self.add(tr("My battles"), self.folder_row, self.account)
         self.filters = self.add(tr("Filters"), self.nation, self.branch, self.mode, self.br, self.result,
-                                self.map, self.vehicle,
+                                self.map, self.kind, self.vehicle,
                                 description=tr("The replay lists your whole lineup, not the vehicle you drove: "
                                                "the vehicle filter keeps the battles where it was in your lineup."))
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
         self.tiles = Tiles()
         self.add(tr("Overview"), self.note, self.tiles)
-        self.maps, self.battles = Rows(), Rows()
+        self.maps, self.kinds, self.battles = Rows(), Rows(), Rows()
+        self.map_note = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
+        self.streak_tiles, self.slots, self.days = Tiles(), Rows(), Rows()
         self.more = Gtk.Button(label=tr("Show more"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.more.connect("clicked", self.show_more)
         self.maps_group = self.add(tr("By map"), self.maps,
                                    description=tr("Maps are named after their file in the replay."))
+        self.maps_group.add(self.map_note)
+        self.kinds_group = self.add(tr("By game type"), self.kinds)
+        self.habit_groups = [
+            self.add(tr("Streaks"), self.streak_tiles),
+            self.add(tr("By time of day"), self.slots, description=tr("Your local time, at the start of the battle.")),
+            self.add(tr("By day of week"), self.days)]
         self.list_group = self.add(tr("Battles"), self.battles)
+        export = Gtk.Button(label=tr("Export as CSV…"), halign=Gtk.Align.CENTER, css_classes=["pill"])
+        export.connect("clicked", lambda _b: self.export_csv())
+        self.list_group.add(export)
+        self.shown = []
         self.list_group.add(self.more)
+
+    @staticmethod
+    def summary_row(title, part):
+        text = (tr("battles: {n}", n=part["battles"]) + " · " + tr("win rate {rate}", rate=percent(part["win_rate"]))
+                + " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=f"{part['kills']:.1f}",
+                             deaths=f"{part['deaths']:.1f}", score=fmt(part["score"])))
+        return action_row(title, text, [coloured(f"+{part['spread']:.2f}", level(part["spread"]))])
+
+    def export_csv(self):
+        if not self.shown:
+            return
+        dialog = Gtk.FileDialog(title=tr("Export as CSV…"),
+                                initial_name=f"battles-{dt.date.today().isoformat()}.csv")
+
+        def finished(_dialog, result):
+            try:
+                path = dialog.save_finish(result).get_path()
+                Path(path).write_text(history.to_csv(self.ctx.data, self.shown), encoding="utf-8", newline="")
+            except GLib.Error:
+                return
+            except OSError:
+                self.toast(tr("Could not write the file"))
+                return
+            self.toast(tr("{n} battles exported", n=len(self.shown)))
+        dialog.save(self.get_root(), None, finished)
 
     def show_more(self, _button):
         self.limit += PAGE_SIZE
@@ -72,8 +116,9 @@ class HistoryPage(ReplayPage):
         shown = history.select(data, battles, self.nation.key, self.branch.key,
                                int(self.mode.key) if self.mode.key else None,
                                float(self.br.key) if self.br.key else None,
-                               self.result.key, self.vehicle.key, self.map.key)
-        for group in (self.maps_group, self.list_group):
+                               self.result.key, self.vehicle.key, self.map.key, self.kind.key)
+        self.shown = shown
+        for group in (self.maps_group, self.kinds_group, self.list_group, *self.habit_groups):
             group.set_visible(bool(shown))
         self.tiles.set_visible(bool(shown))
         self.note.set_visible(not shown)
@@ -88,13 +133,32 @@ class HistoryPage(ReplayPage):
                          (tr("average score"), fmt(total["score"])),
                          (tr("average spread"), f"+{total['spread']:.2f}", level(total["spread"]))])
 
-        rows = [action_row(history.map_name(name),
-                           tr("battles: {n}", n=part["battles"]) + " · " + tr("win rate {rate}", rate=percent(part["win_rate"]))
-                           + " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=f"{part['kills']:.1f}",
-                                        deaths=f"{part['deaths']:.1f}", score=fmt(part["score"])),
-                           [coloured(f"+{part['spread']:.2f}", level(part["spread"]))])
-                for name, part in history.by_map(shown)]
+        rows = [self.summary_row(history.map_name(name), part) for name, part in history.by_map(shown)]
         self.maps.fill(rows, tr("The replays of these battles do not name their map."))
+
+        best, worst = history.map_extremes(shown)
+        notes = []
+        if best:
+            notes.append(tr("Best map: {name} ({rate} wins over {n} battles).", name=history.map_name(best[0]),
+                            rate=percent(best[1]["win_rate"]), n=best[1]["battles"]))
+            notes.append(tr("Worst map: {name} ({rate} wins over {n} battles).", name=history.map_name(worst[0]),
+                            rate=percent(worst[1]["win_rate"]), n=worst[1]["battles"]))
+        for name, part in history.weak_maps(shown)[:3]:
+            notes.append(tr("You win only {rate} of your battles on {name} ({n} battles).",
+                            rate=percent(part["win_rate"]), name=history.map_name(name), n=part["battles"]))
+        if not notes:
+            notes.append(tr("A map needs at least {n} battles to be ranked.", n=history.MIN_MAP_BATTLES))
+        self.map_note.set_label("\n".join(notes))
+
+        self.kinds.fill(self.summary_row(tr(KINDS.get(kind, N_("Other"))), part) for kind, part in history.by_kind(shown))
+
+        run = habits.streaks(shown)
+        current = tr("wins in a row") if run["current_kind"] == "success" else tr("defeats in a row")
+        self.streak_tiles.fill([(current, str(run["current"]), "mm-0" if run["current_kind"] == "success" else "mm-3"),
+                                (tr("best winning streak"), str(run["wins"]), "mm-0"),
+                                (tr("worst losing streak"), str(run["losses"]), "mm-3")])
+        self.slots.fill(self.summary_row(tr(SLOTS[key]), part) for key, part in habits.by_slot(shown))
+        self.days.fill(self.summary_row(tr(WEEKDAYS[day]), part) for day, part in habits.by_weekday(shown))
 
         rows = []
         for battle in shown[:self.limit]:

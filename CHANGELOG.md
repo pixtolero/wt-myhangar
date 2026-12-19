@@ -8,6 +8,13 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Battle History: game type (domination, conquest, battle) read from the replay, with its own filter and
+  breakdown; best and worst map, and a warning for maps where you win 35 % or less (at least 5 battles);
+  winning and losing streaks; results by time of day and by day of week; export of the filtered battles
+  as a CSV file.
+- Weekly recap (Preferences, on by default): on Sundays, a notification with your last 7 days (battles,
+  win rate, K/D, most played map, RP logged in Grind). "Show now" previews it. It is sent the first time
+  the app is running on a Sunday, once per week.
 - Battle History tab: every battle read from your replays, filtered by nation, branch, game mode, BR,
   result, map and vehicle (the vehicle filter means "in your lineup": replays do not say which vehicle
   was driven), with totals and a per-map breakdown (win rate, kills/deaths, score, BR spread).
@@ -15,7 +22,7 @@ All notable changes to My Hangar are listed here. The format follows
   but that lag behind, and the next vehicle to research in each.
 
 ### Changed
-- Replays now record the map (read from the replay header). The replay cache is rebuilt once.
+- Replays now record the map and the game type (read from the replay header). The replay cache is rebuilt once.
 
 ## [0.9.0] - 2026-12-18
 
