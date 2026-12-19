@@ -1,7 +1,7 @@
 import datetime as dt
 from pathlib import Path
 
-from ..core import habits, history, lineups, matchmaking, opponents, standing
+from ..core import habits, history, lineups, matchmaking, opponents, sessions, standing
 from ..gamedata import MODES, NATIONS, br_from_economic
 from ..i18n import N_, options, tr
 from .gi_setup import Adw, GLib, Gtk
@@ -63,6 +63,7 @@ class HistoryPage(ReplayPage):
         self.place_tiles, self.combat_tiles = Tiles(), Tiles()
         self.squads, self.mates, self.strength, self.lineup_rows = Rows(), Rows(), Rows(), Rows()
         self.enemy_rows, self.enemy_nations = Rows(), Rows()
+        self.session_tiles, self.stages, self.recent = Tiles(), Rows(), Rows()
         self.enemy_note = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
         self.more = Gtk.Button(label=tr("Show more"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.more.connect("clicked", self.show_more)
@@ -77,6 +78,11 @@ class HistoryPage(ReplayPage):
         self.enemy_group.add(self.enemy_note)
         self.nations_group = self.add(tr("Enemy nations"), self.enemy_nations)
         self.habit_groups = [
+            self.add(tr("Sessions"), self.session_tiles,
+                     description=tr("A session is a series of battles that start less than 90 minutes apart. Its length runs from the first battle's start to the last battle's start.")),
+            self.add(tr("During a session"), self.stages,
+                     description=tr("Results by the battle's rank in its session: do you play worse after a few hours?")),
+            self.add(tr("Recent sessions"), self.recent),
             self.add(tr("By lineup"), self.lineup_rows,
                      description=tr("Results for the exact same set of vehicles. The replay gives your whole lineup, so "
                                     "these figures are reliable, unlike a per-vehicle breakdown. Swapping one vehicle "
@@ -123,6 +129,37 @@ class HistoryPage(ReplayPage):
             rows.append(row)
         self.lineup_rows.fill(rows, tr("The replays of these battles do not list a lineup."))
 
+    @staticmethod
+    def duration(seconds: float) -> str:
+        minutes = round(seconds / 60)
+        return f"{minutes // 60} h {minutes % 60:02d}" if minutes >= 60 else f"{minutes} min"
+
+    def draw_sessions(self, shown, everything):
+        tags = sessions.tag(everything)
+        total = sessions.overview(shown, tags)
+        self.session_tiles.fill([] if not total["count"] else [
+            (tr("sessions"), str(total["count"])), (tr("battles per session"), f"{total['average']:.1f}"),
+            (tr("most battles in a session"), str(total["most"])),
+            (tr("average length"), self.duration(total["typical"])),
+            (tr("longest session"), self.duration(total["longest"]))])
+        rows = []
+        for (low, high), part in sessions.by_stage(shown, tags):
+            title = tr("Battle {n}", n=low) if low == high else (
+                tr("Battle {low} to {high}", low=low, high=high) if high < 100 else tr("Battle {n} and later", n=low))
+            rows.append(self.summary_row(title, part))
+        self.stages.fill(rows, tr("Not enough battles yet: each step needs at least {n}.", n=sessions.MIN_STAGE))
+        recent = []
+        for _number, part in sessions.groups(shown, tags)[:8]:
+            start = dt.datetime.fromtimestamp(part[0]["time"])
+            end = dt.datetime.fromtimestamp(part[-1]["time"])
+            summary = matchmaking.summary(part)
+            title = start.strftime(tr("%d/%m/%Y, %H:%M")) + " → " + end.strftime("%H:%M")
+            row = self.summary_row(title, summary)
+            row.set_subtitle((tr("{n} battles", n=len(part)) if len(part) > 1 else tr("1 battle")) + " · " + row.get_subtitle().replace(
+                tr("battles: {n}", n=summary["battles"]) + " · ", ""))
+            recent.append(row)
+        self.recent.fill(recent)
+
     def draw_enemies(self, shown):
         data, owned = self.ctx.data, self.ctx.state.owned
         total = opponents.observed(shown)
@@ -132,9 +169,12 @@ class HistoryPage(ReplayPage):
             if not v:
                 continue
             mode = self.ctx.mode
-            text = (f"{tr(NATIONS[v.nation]) if v.nation in NATIONS else v.nation} · BR {br_text(v.br[mode])} · "
-                    + (" · " + tr("in {rate} of your team-mates' lineups", rate=f"{ally:.0f} %") if ally >= 0.5 else "")
-                    + ("" if vehicle not in owned else " · " + tr("you own it")))
+            parts = [tr(NATIONS[v.nation]) if v.nation in NATIONS else v.nation, f"BR {br_text(v.br[mode])}"]
+            if ally >= 0.5:
+                parts.append(tr("in {rate} of your team-mates' lineups", rate=f"{ally:.0f} %"))
+            if vehicle in owned:
+                parts.append(tr("you own it"))
+            text = " · ".join(parts)
             rows.append(action_row(v.name, text, [f"{enemy:.0f} %"], vehicle=v))
         self.enemy_rows.fill(rows, tr("Not enough enemy lineups yet: at least {n} are needed.", n=opponents.MIN_LINEUPS))
         self.enemy_note.set_label(tr("Based on {n} enemy lineups.", n=total))
@@ -249,6 +289,7 @@ class HistoryPage(ReplayPage):
 
         self.kinds.fill(self.summary_row(tr(KINDS.get(kind, N_("Other"))), part) for kind, part in history.by_kind(shown))
 
+        self.draw_sessions(shown, battles)
         self.draw_lineups(shown, named, saved)
         self.draw_enemies(shown)
         place = standing.placement(shown)

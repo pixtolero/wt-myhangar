@@ -525,3 +525,43 @@ class OpponentsTest(unittest.TestCase):
         extra = replays._standing({}, "1", players, players[0])
         self.assertEqual(extra["enemies"], [["d", "e"]])        # l'équipe 0 et les doublons sont écartés
         self.assertEqual(extra["allies"], [["c"]])               # on ne compte pas son propre alignement
+
+
+class SessionsTest(unittest.TestCase):
+    @staticmethod
+    def battle(ident, minutes, status="success", nation="usa"):
+        return {"session": str(ident), "time": 1_800_000_000 + minutes * 60, "status": status, "nation": nation,
+                "mode": 1, "mine": 12, "top": 12, "kills": 1, "deaths": 1, "assists": 0, "score": 100, "vehicles": []}
+
+    def battles(self):
+        # session 1 : 0, 30, 100 min (écarts 30 et 70) ; session 2 : 300 et 380 min (écart 80) ; session 3 : 600
+        return [self.battle(i, m) for i, m in enumerate((0, 30, 100, 300, 380, 600), 1)]
+
+    def test_split_and_rank(self):
+        from wt_myhangar.core import sessions
+        tags = sessions.tag(list(reversed(self.battles())))            # l'ordre d'entrée ne compte pas
+        self.assertEqual([tags[str(i)] for i in range(1, 7)], [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (3, 1)])
+        self.assertEqual(sessions.tag(self.battles(), gap=60 * 60)["3"], (2, 1))      # 70 min > 60 min
+
+    def test_filters_do_not_split_sessions(self):
+        from wt_myhangar.core import sessions
+        battles = self.battles()
+        battles[1]["nation"] = "germany"
+        tags = sessions.tag(battles)
+        shown = [b for b in battles if b["nation"] == "usa"]            # le combat du milieu est masqué
+        self.assertEqual([(n, len(part)) for n, part in sessions.groups(shown, tags)], [(3, 1), (2, 2), (1, 2)])
+        self.assertEqual(sessions.overview(shown, tags)["count"], 3)
+
+    def test_overview_and_stages(self):
+        from wt_myhangar.core import sessions
+        battles = self.battles()
+        tags = sessions.tag(battles)
+        total = sessions.overview(battles, tags)
+        self.assertEqual((total["count"], total["most"], total["longest"]), (3, 3, 100 * 60))
+        self.assertAlmostEqual(total["average"], 2.0)
+        self.assertEqual(sessions.overview([], tags), {"count": 0})
+        long_run = [self.battle(i, i * 10, "success" if i < 6 else "fail") for i in range(1, 13)]
+        stages = dict(sessions.by_stage(long_run, sessions.tag(long_run)))
+        self.assertEqual(sorted(stages), [(1, 3), (4, 6), (7, 9), (10, 10 ** 6)])
+        self.assertEqual((stages[(1, 3)]["win_rate"], stages[(7, 9)]["win_rate"]), (100, 0))
+        self.assertEqual([k for k, _p in sessions.by_stage(battles, tags)], [(1, 3)])      # 6 combats : un seul palier assez fourni

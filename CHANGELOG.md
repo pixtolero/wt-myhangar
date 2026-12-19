@@ -22,6 +22,9 @@ All notable changes to My Hangar are listed here. The format follows
   filters, so it can be read for one BR, mode or nation. Needs at least 20 enemy lineups. Only vehicles are
   kept from other players, never their names. A replay gives lineups, not the vehicle driven: this is
   presence, not encounters.
+- Battle History: game sessions (battles starting less than 90 minutes apart, computed on all your battles so
+  filters do not split them): number, battles per session, length, results by the battle's rank in its session
+  (to spot a drop after a few hours) and the recent sessions.
 
 ### Changed
 - The replay cache is rebuilt once to read the new fields. Names of squadmates are kept only in that
