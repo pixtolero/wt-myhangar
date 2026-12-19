@@ -500,3 +500,28 @@ class LineupTest(unittest.TestCase):
         saved = [{"vehicles": ["a2", "a1"], "name": "Mon roster"}]
         self.assertEqual(lineups.label(data, key, {}, saved), "Mon roster")
         self.assertEqual(lineups.label(data, key, {key: "Favori"}, saved), "Favori")
+
+
+class OpponentsTest(unittest.TestCase):
+    def test_presence_in_enemy_lineups(self):
+        from wt_myhangar.core import opponents
+        data = HistoryBalanceTest().data()
+        battle = {"enemies": [["a1", "g1"]] * 12 + [["g1"]] * 8, "allies": [["a1"]] * 10, "status": "success"}
+        rows = opponents.most_seen([battle])
+        self.assertEqual([(v, round(e), round(a)) for v, e, a in rows], [("g1", 100, 0), ("a1", 60, 100)])
+        self.assertEqual(opponents.observed([battle]), 20)
+        self.assertEqual(opponents.most_seen([{"enemies": [["a1"]] * 19}]), [])       # trop peu d'alignements
+        self.assertEqual(opponents.most_seen([{"status": "success"}]), [])             # ancien cache, sans alignements
+        nations = dict(opponents.by_nation(data, [battle]))
+        self.assertAlmostEqual(nations["germany"], 100 * 20 / 32)
+        self.assertAlmostEqual(nations["usa"], 100 * 12 / 32)
+
+    def test_lineups_read_from_replay(self):
+        from wt_myhangar import replays
+        players = [{"id": 1, "team": 1, "mrank": 30, "crafts": {"0": "a", "1": "b"}},
+                   {"id": 2, "team": 1, "mrank": 30, "crafts": {"0": "c"}},
+                   {"id": 3, "team": 2, "mrank": 31, "crafts": {"0": "d", "1": "d", "2": "e"}},
+                   {"id": 4, "team": 0, "mrank": 31, "crafts": {"0": "z"}}]
+        extra = replays._standing({}, "1", players, players[0])
+        self.assertEqual(extra["enemies"], [["d", "e"]])        # l'équipe 0 et les doublons sont écartés
+        self.assertEqual(extra["allies"], [["c"]])               # on ne compte pas son propre alignement

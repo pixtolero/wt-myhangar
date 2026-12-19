@@ -142,6 +142,10 @@ def _average(values: list):
     return round(sum(values) / len(values), 2) if values else None
 
 
+def _lineup(player: dict) -> list:
+    return sorted({v for v in player.get("crafts", {}).values() if isinstance(v, str)})
+
+
 def _standing(results, author, players, me) -> dict:
     """Place dans la partie, escouade, force des équipes et détail des kills et objectifs."""
     team = me.get("team")
@@ -160,6 +164,9 @@ def _standing(results, author, players, me) -> dict:
         "team_players": len(mates), "share": round(100 * score / team_score, 1) if team_score > 0 else 0.0,
         "squad": 1 + len(squad) if squad_id and squad else 1,
         "mates": [[str(p.get("userId")), str(p.get("name", ""))] for p in squad],
+        # Alignements des autres joueurs (véhicules seulement : ni pseudo ni identifiant).
+        "enemies": [_lineup(q) for q in players if q.get("team") not in (team, 0)],
+        "allies": [_lineup(q) for q in players if q.get("team") == team and str(q.get("id")) != author],
         "ally_rank": _average(allies), "ally_n": len(allies),
         "enemy_rank": _average(enemies), "enemy_n": len(enemies),
         "air": _number(mine.get("kills")), "ground": _number(mine.get("groundKills")),
@@ -223,7 +230,7 @@ def read_replay(path: Path):
 def scan(folder, progress=lambda done, total: None) -> dict:
     """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
     files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-6.json"
+    cache_path = CACHE_DIR / "replays-7.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

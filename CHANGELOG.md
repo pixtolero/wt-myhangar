@@ -17,6 +17,11 @@ All notable changes to My Hangar are listed here. The format follows
   filter, and a way to rename a lineup. A lineup saved in the Roster with the same vehicles lends its name.
   Unlike a per-vehicle breakdown these figures are reliable, since the replay lists the whole lineup. Lineup
   names are part of the backup.
+- Battle History: the vehicles most present in enemy lineups (share of the enemy lineups containing each one,
+  with the share among your team-mates' lineups and whether you own it) and the enemy nations. It follows the
+  filters, so it can be read for one BR, mode or nation. Needs at least 20 enemy lineups. Only vehicles are
+  kept from other players, never their names. A replay gives lineups, not the vehicle driven: this is
+  presence, not encounters.
 
 ### Changed
 - The replay cache is rebuilt once to read the new fields. Names of squadmates are kept only in that

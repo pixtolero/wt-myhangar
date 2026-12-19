@@ -1,7 +1,7 @@
 import datetime as dt
 from pathlib import Path
 
-from ..core import habits, history, lineups, matchmaking, standing
+from ..core import habits, history, lineups, matchmaking, opponents, standing
 from ..gamedata import MODES, NATIONS, br_from_economic
 from ..i18n import N_, options, tr
 from .gi_setup import Adw, GLib, Gtk
@@ -62,12 +62,20 @@ class HistoryPage(ReplayPage):
         self.streak_tiles, self.slots, self.days = Tiles(), Rows(), Rows()
         self.place_tiles, self.combat_tiles = Tiles(), Tiles()
         self.squads, self.mates, self.strength, self.lineup_rows = Rows(), Rows(), Rows(), Rows()
+        self.enemy_rows, self.enemy_nations = Rows(), Rows()
+        self.enemy_note = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
         self.more = Gtk.Button(label=tr("Show more"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.more.connect("clicked", self.show_more)
         self.maps_group = self.add(tr("By map"), self.maps,
                                    description=tr("Maps are named after their file in the replay."))
         self.maps_group.add(self.map_note)
         self.kinds_group = self.add(tr("By game type"), self.kinds)
+        self.enemy_group = self.add(
+            tr("Most seen enemy vehicles"), self.enemy_rows,
+            description=tr("Share of the enemy lineups that contain the vehicle. A replay lists whole lineups, not "
+                           "the vehicle each player drove, so this is presence, not encounters."))
+        self.enemy_group.add(self.enemy_note)
+        self.nations_group = self.add(tr("Enemy nations"), self.enemy_nations)
         self.habit_groups = [
             self.add(tr("By lineup"), self.lineup_rows,
                      description=tr("Results for the exact same set of vehicles. The replay gives your whole lineup, so "
@@ -114,6 +122,26 @@ class HistoryPage(ReplayPage):
             row.add_suffix(only)
             rows.append(row)
         self.lineup_rows.fill(rows, tr("The replays of these battles do not list a lineup."))
+
+    def draw_enemies(self, shown):
+        data, owned = self.ctx.data, self.ctx.state.owned
+        total = opponents.observed(shown)
+        rows = []
+        for vehicle, enemy, ally in opponents.most_seen(shown):
+            v = data.vehicles.get(vehicle)
+            if not v:
+                continue
+            mode = self.ctx.mode
+            text = (f"{tr(NATIONS[v.nation]) if v.nation in NATIONS else v.nation} · BR {br_text(v.br[mode])} · "
+                    + (" · " + tr("in {rate} of your team-mates' lineups", rate=f"{ally:.0f} %") if ally >= 0.5 else "")
+                    + ("" if vehicle not in owned else " · " + tr("you own it")))
+            rows.append(action_row(v.name, text, [f"{enemy:.0f} %"], vehicle=v))
+        self.enemy_rows.fill(rows, tr("Not enough enemy lineups yet: at least {n} are needed.", n=opponents.MIN_LINEUPS))
+        self.enemy_note.set_label(tr("Based on {n} enemy lineups.", n=total))
+        self.enemy_nations.fill((action_row(tr(NATIONS[nation]) if nation in NATIONS else nation, "",
+                                            [f"{rate:.0f} %"])
+                                 for nation, rate in opponents.by_nation(data, shown)),
+                                tr("Not enough enemy lineups yet: at least {n} are needed.", n=opponents.MIN_LINEUPS))
 
     def rename(self, key):
         data, state = self.ctx.data, self.ctx.state
@@ -186,7 +214,8 @@ class HistoryPage(ReplayPage):
                                float(self.br.key) if self.br.key else None,
                                self.result.key, self.vehicle.key, self.map.key, self.kind.key, self.lineup.key)
         self.shown = shown
-        for group in (self.maps_group, self.kinds_group, self.list_group, *self.habit_groups):
+        for group in (self.maps_group, self.kinds_group, self.list_group, self.enemy_group, self.nations_group,
+                      *self.habit_groups):
             group.set_visible(bool(shown))
         self.tiles.set_visible(bool(shown))
         self.note.set_visible(not shown)
@@ -221,6 +250,7 @@ class HistoryPage(ReplayPage):
         self.kinds.fill(self.summary_row(tr(KINDS.get(kind, N_("Other"))), part) for kind, part in history.by_kind(shown))
 
         self.draw_lineups(shown, named, saved)
+        self.draw_enemies(shown)
         place = standing.placement(shown)
         if place["battles"]:
             self.place_tiles.fill([(tr("average place"), f"{place['place']:.1f} / {place['players']:.0f}"),
