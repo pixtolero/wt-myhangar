@@ -19,6 +19,7 @@ HEADER = 1224
 MAX_RESULTS = 8_000_000
 DIFFICULTY = 0x2B0           # quartet bas : 0 arcade, 5 réaliste, 10 simulateur
 SESSION = 0x2DC              # identifiant de la partie (64 bits)
+LEVEL = 0x08                # chemin de la carte : "levels/avg_<carte>.bin"
 START_TIME = 0x38C           # début de la partie, secondes Unix
 MODES = {0: 0, 5: 1, 10: 2}
 
@@ -112,6 +113,13 @@ def parse_blk(raw: bytes) -> dict:
     return build(0, 0)
 
 
+def map_of(header: bytes) -> str:
+    """Identifiant de la carte, sans préfixe de mode ("avg_", "avn_"…) ni extension."""
+    raw = header[LEVEL:LEVEL + 120].split(b"\0")[0].decode("ascii", "ignore")
+    name = raw.rsplit("/", 1)[-1].removesuffix(".bin")
+    return name[4:] if name[:4] in ("avg_", "avn_", "avh_", "avl_") else name
+
+
 def _number(value) -> int:
     return value if isinstance(value, int) else 0
 
@@ -131,6 +139,7 @@ def _battle(header, results, author, players, me):
         "session": str(struct.unpack_from("<Q", header, SESSION)[0]),
         "time": struct.unpack_from("<I", header, START_TIME)[0],
         "mode": MODES.get(header[DIFFICULTY] & 0x0F),
+        "map": map_of(header),
         "nation": str(me.get("country", "")).removeprefix("country_"),
         "mine": me["mrank"],          # rang économique : 12 pour un BR 5.0
         "top": max(ranks),
@@ -170,7 +179,7 @@ def read_replay(path: Path):
 def scan(folder, progress=lambda done, total: None) -> dict:
     """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
     files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-3.json"
+    cache_path = CACHE_DIR / "replays-4.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

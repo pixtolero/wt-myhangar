@@ -66,7 +66,9 @@ already loaded. Your garage and trackers are stored in
 |---|---|
 | Grind | Cheapest RP path to a vehicle, rank prerequisites included; battles, hours, end date; clickable tree to enter your garage; a **Compare** view puts two goals side by side; the RP you enter are logged (one point per day) and plotted against the planned pace |
 | My garage | Import the vehicles you played from your replays, remove them |
+| Nation Balance | Share of each tech tree you own by nation, branch and rank; trees to strengthen and the next vehicle to research |
 | Matchmaking | BR delta (top of the match − your lineup) from your replays, with statistics |
+| Battle History | Your battles filtered by nation, BR, result, map and vehicle, with per-map statistics |
 | Roster | Suggests lineups (nation, branch, top BR, slots) from your owned vehicles; save and manage lineups |
 | Statistics | K/D and win rate by mode, branch, nation and vehicle (with a period filter and a "most losses" ranking), with charts over time, computed from your replays (there is no official profile: Gaijin has no public API) |
 | Comparator | Two vehicles side by side (tanks, aircraft, helicopters, ships): speed, mass, base armour, rate of fire, plus a penetration calculator (game tables, HEAT, DeMarre, Lanz-Odermatt) — an estimate without ricochet or composite armour |

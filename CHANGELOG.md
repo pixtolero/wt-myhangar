@@ -5,6 +5,18 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Battle History tab: every battle read from your replays, filtered by nation, branch, game mode, BR,
+  result, map and vehicle (the vehicle filter means "in your lineup": replays do not say which vehicle
+  was driven), with totals and a per-map breakdown (win rate, kills/deaths, score, BR spread).
+- Nation Balance tab: share of each tech tree you own by nation, branch and rank, the trees you started
+  but that lag behind, and the next vehicle to research in each.
+
+### Changed
+- Replays now record the map (read from the replay header). The replay cache is rebuilt once.
+
 ## [0.9.0] - 2026-12-18
 
 ### Changed

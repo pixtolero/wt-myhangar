@@ -287,3 +287,66 @@ class PackagingTest(unittest.TestCase):
             self.assertTrue((root / "docs" / "screenshots" / shot.text.rsplit("/", 1)[1]).exists(), shot.text)
         self.assertIn("metainfo", (root / "Makefile").read_text())
         self.assertIn("metainfo", (root / "packaging" / "wt-myhangar.spec").read_text())
+
+
+class HistoryBalanceTest(unittest.TestCase):
+    def data(self):
+        from wt_myhangar.gamedata import GameData, Vehicle
+
+        def v(i, nation, branch, rank, parent="", kind="tree"):
+            return Vehicle(i, i.upper(), nation, branch, rank, [1.0 + rank] * 3, kind, "tank", 100, 100, 0,
+                           parent, 0, rank, 1.0, [1] * 3, [0] * 3)
+
+        vehicles = [v("a1", "usa", "army", 1), v("a2", "usa", "army", 2, "a1"), v("a3", "usa", "army", 3, "a2"),
+                    v("p1", "usa", "aviation", 1), v("g1", "germany", "army", 1), v("g2", "germany", "army", 2, "g1"),
+                    v("pr", "usa", "army", 5, kind="premium")]
+        return GameData("t", vehicles, {}, {})
+
+    def battles(self):
+        def b(time, mine, status, vehicles, map_id, mode=1):
+            return {"time": time, "mode": mode, "nation": "usa", "mine": mine, "top": mine + 3, "status": status,
+                    "kills": 2, "deaths": 1, "assists": 0, "score": 300, "vehicles": vehicles, "map": map_id}
+        return [b(1, 12, "success", ["a1"], "berlin"), b(2, 12, "fail", ["a1", "p1"], "berlin"),
+                b(3, 15, "success", ["p1"], "fiji"), b(4, 15, "", ["a2"], "")]
+
+    def test_filters(self):
+        from wt_myhangar.core import history
+        data, battles = self.data(), self.battles()
+        self.assertEqual([b["time"] for b in history.select(data, battles)], [4, 3, 2, 1])
+        self.assertEqual(len(history.select(data, battles, result="success")), 2)
+        self.assertEqual(len(history.select(data, battles, vehicle="a1")), 2)
+        self.assertEqual(len(history.select(data, battles, br=history.played_br(battles[2]))), 2)
+        self.assertEqual(len(history.select(data, battles, branch="air")), 1)
+        self.assertEqual(len(history.select(data, battles, map_id="berlin")), 2)
+        self.assertEqual(len(history.select(data, battles, mode=0)), 0)
+
+    def test_by_map(self):
+        from wt_myhangar.core import history
+        rows = dict(history.by_map(self.battles()))
+        self.assertEqual(list(rows), ["berlin", "fiji"])         # un combat sans carte est ignoré
+        self.assertEqual(rows["berlin"]["battles"], 2)
+        self.assertEqual(rows["berlin"]["win_rate"], 50)
+        self.assertEqual(history.map_name("sector_montmedy_snow"), "Sector Montmedy Snow")
+
+    def test_balance(self):
+        from wt_myhangar.core import balance
+        data = self.data()
+        owned = {"a1", "a2", "p1", "pr"}
+        usa = balance.coverage(balance.tree_vehicles(data, "usa"), owned)
+        self.assertEqual((usa["total"], usa["owned"], usa["top_rank"]), (4, 3, 2))   # le premium n'est pas compté
+        rows = balance.by_nation(data, owned)
+        self.assertEqual([n for n, _c in rows], ["usa", "germany"])
+        self.assertEqual(balance.next_step(data, owned, "usa", "army").id, "a3")
+        self.assertIsNone(balance.next_step(data, owned, "usa", "aviation"))
+        weak = balance.to_strengthen(data, owned)
+        self.assertEqual([(n, b) for n, b, _c in weak], [("usa", "army"), ("usa", "aviation")])  # l'Allemagne n'est pas entamée
+        self.assertEqual([r for r, _c in balance.by_rank(data, owned, "usa", "army")], [1, 2, 3])
+
+    def test_map_in_header(self):
+        import struct
+        from wt_myhangar import replays
+        header = bytearray(1224)
+        header[8:8 + 27] = b"levels/avg_soviet_range.bin\0"
+        self.assertEqual(replays.map_of(bytes(header)), "soviet_range")
+        header[8:8 + 20] = b"levels/avn_fiji.bin\0".ljust(20, b"\0")
+        self.assertEqual(replays.map_of(bytes(header)), "fiji")

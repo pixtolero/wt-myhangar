@@ -17,8 +17,10 @@ from .career_page import CareerPage
 from .compare_page import ComparePage
 from .farm_page import FarmPage
 from .garage_page import GaragePage
+from .balance_page import BalancePage
 from .grind_page import GrindPage
 from .heatmap_page import HeatmapPage
+from .history_page import HistoryPage
 from .lfg_page import LfgPage
 from .matchmaking_page import MatchmakingPage
 from .meta_page import MetaPage
@@ -29,14 +31,15 @@ from .squadron_page import SquadronPage
 from .widgets import Combo, action_row, run_async, switch
 
 # Sidebar sections, in display order: (title, pages).
-SECTIONS = [(N_("Progression"), ["grind", "garage", "roster", "squadron", "planner"]),
-            (N_("Analysis"), ["matchmaking", "statistics", "compare"]),
+SECTIONS = [(N_("Progression"), ["grind", "garage", "balance", "roster", "squadron", "planner"]),
+            (N_("Analysis"), ["matchmaking", "history", "statistics", "compare"]),
             (N_("Community"), ["meta", "heatmap", "predictions", "lfg"]),
             (N_("Tools"), ["farming", "bombing"])]
 _CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": MatchmakingPage, "roster": RosterPage,
             "statistics": CareerPage, "compare": ComparePage, "lfg": LfgPage, "planner": PlannerPage,
             "farming": FarmPage, "squadron": SquadronPage, "meta": MetaPage, "heatmap": HeatmapPage,
-            "bombing": BombingPage, "predictions": PredictPage}
+            "bombing": BombingPage, "predictions": PredictPage, "balance": BalancePage,
+            "history": HistoryPage}
 PAGES = [(key, _CLASSES[key]) for _title, keys in SECTIONS for key in keys]
 SECTION_OF = {key: title for title, keys in SECTIONS for key in keys}
 
