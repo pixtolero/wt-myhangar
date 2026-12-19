@@ -13,6 +13,10 @@ All notable changes to My Hangar are listed here. The format follows
   evaded, shells intercepted and team kills; results alone or in a squad of 2 or 3+, and with regular
   squadmates; results when your team is weaker, equal or stronger than the enemy (average economic rank).
   Place, squad size and kill types are also in the CSV export.
+- Battle History: results by exact lineup (the same set of vehicles, whatever the slot order), a Lineup
+  filter, and a way to rename a lineup. A lineup saved in the Roster with the same vehicles lends its name.
+  Unlike a per-vehicle breakdown these figures are reliable, since the replay lists the whole lineup. Lineup
+  names are part of the backup.
 
 ### Changed
 - The replay cache is rebuilt once to read the new fields. Names of squadmates are kept only in that

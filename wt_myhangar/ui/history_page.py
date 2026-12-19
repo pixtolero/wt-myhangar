@@ -1,15 +1,16 @@
 import datetime as dt
 from pathlib import Path
 
-from ..core import habits, history, matchmaking, standing
+from ..core import habits, history, lineups, matchmaking, standing
 from ..gamedata import MODES, NATIONS, br_from_economic
 from ..i18n import N_, options, tr
-from .gi_setup import GLib, Gtk
+from .gi_setup import Adw, GLib, Gtk
 from .matchmaking_page import BRANCHES, STATUS, coloured, level, percent
 from .replay_page import ReplayPage
 from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
 
 PAGE_SIZE = 40
+LINEUPS_SHOWN = 10
 KINDS = {"domination": N_("Domination"), "conquest": N_("Conquest"), "battle": N_("Battle"), "other": N_("Other")}
 SLOTS = {"night": N_("Night (0–6 h)"), "morning": N_("Morning (6–12 h)"), "afternoon": N_("Afternoon (12–18 h)"),
          "evening": N_("Evening (18–24 h)")}
@@ -46,10 +47,11 @@ class HistoryPage(ReplayPage):
         self.result = Combo(tr("Result"), [everything, *options(RESULTS)], "", changed)
         self.map = Combo(tr("Map"), [everything], "", changed, search=True)
         self.kind = Combo(tr("Game type"), [everything, *options(KINDS)], "", changed)
+        self.lineup = Combo(tr("Lineup"), [everything], "", changed, search=True)
         self.vehicle = Combo(tr("Vehicle"), [everything], "", changed, search=True)
         self.add(tr("My battles"), self.folder_row, self.account)
         self.filters = self.add(tr("Filters"), self.nation, self.branch, self.mode, self.br, self.result,
-                                self.map, self.kind, self.vehicle,
+                                self.map, self.kind, self.lineup, self.vehicle,
                                 description=tr("The replay lists your whole lineup, not the vehicle you drove: "
                                                "the vehicle filter keeps the battles where it was in your lineup."))
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
@@ -59,7 +61,7 @@ class HistoryPage(ReplayPage):
         self.map_note = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
         self.streak_tiles, self.slots, self.days = Tiles(), Rows(), Rows()
         self.place_tiles, self.combat_tiles = Tiles(), Tiles()
-        self.squads, self.mates, self.strength = Rows(), Rows(), Rows()
+        self.squads, self.mates, self.strength, self.lineup_rows = Rows(), Rows(), Rows(), Rows()
         self.more = Gtk.Button(label=tr("Show more"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.more.connect("clicked", self.show_more)
         self.maps_group = self.add(tr("By map"), self.maps,
@@ -67,6 +69,10 @@ class HistoryPage(ReplayPage):
         self.maps_group.add(self.map_note)
         self.kinds_group = self.add(tr("By game type"), self.kinds)
         self.habit_groups = [
+            self.add(tr("By lineup"), self.lineup_rows,
+                     description=tr("Results for the exact same set of vehicles. The replay gives your whole lineup, so "
+                                    "these figures are reliable, unlike a per-vehicle breakdown. Swapping one vehicle "
+                                    "makes a new lineup.")),
             self.add(tr("Standing in the match"), self.place_tiles,
                      description=tr("Your place by score among all players of the battle, and your share of your team's score.")),
             self.add(tr("Kills and objectives"), self.combat_tiles, description=tr("Average per battle.")),
@@ -93,6 +99,45 @@ class HistoryPage(ReplayPage):
                 + " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=f"{part['kills']:.1f}",
                              deaths=f"{part['deaths']:.1f}", score=fmt(part["score"])))
         return action_row(title, text, [coloured(f"+{part['spread']:.2f}", level(part["spread"]))])
+
+    def draw_lineups(self, shown, named, saved):
+        data, rows = self.ctx.data, []
+        for key, part in lineups.rows(shown)[:LINEUPS_SHOWN]:
+            row = self.summary_row(lineups.label(data, key, named, saved), part)
+            row.set_subtitle(row.get_subtitle() + "\n" + lineups.members(data, key))
+            rename = Gtk.Button(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
+                                tooltip_text=tr("Rename this lineup"))
+            rename.connect("clicked", lambda _b, k=key: self.rename(k))
+            only = Gtk.Button(label=tr("Show"), valign=Gtk.Align.CENTER)
+            only.connect("clicked", lambda _b, k=key: self.lineup.select(k))
+            row.add_prefix(rename)
+            row.add_suffix(only)
+            rows.append(row)
+        self.lineup_rows.fill(rows, tr("The replays of these battles do not list a lineup."))
+
+    def rename(self, key):
+        data, state = self.ctx.data, self.ctx.state
+        entry = Gtk.Entry(text=state["lineup_names"].get(key, ""), activates_default=True,
+                          placeholder_text=lineups.label(data, key, {}, state["lineups"]))
+        dialog = Adw.AlertDialog(heading=tr("Rename this lineup"), body=lineups.members(data, key), extra_child=entry)
+        dialog.add_response("cancel", tr("Cancel"))
+        dialog.add_response("save", tr("Save"))
+        dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("save")
+
+        def answered(_dialog, response):
+            if response != "save":
+                return
+            names = dict(state["lineup_names"])
+            name = entry.get_text().strip()
+            if name:
+                names[key] = name
+            else:
+                names.pop(key, None)
+            state["lineup_names"] = names
+            self.draw()
+        dialog.connect("response", answered)
+        dialog.present(self.get_root())
 
     def export_csv(self):
         if not self.shown:
@@ -132,11 +177,14 @@ class HistoryPage(ReplayPage):
         owned = history.vehicles_in(battles)
         names = sorted(((v, data.vehicles[v].name) for v in owned if v in data.vehicles), key=lambda i: i[1].lower())
         self.refill(self.vehicle, names, self.vehicle.key)
+        named, saved = self.ctx.state["lineup_names"], self.ctx.state["lineups"]
+        self.refill(self.lineup, [(key, f"{lineups.label(data, key, named, saved)} ({part['battles']})")
+                                  for key, part in lineups.rows(battles)], self.lineup.key)
 
         shown = history.select(data, battles, self.nation.key, self.branch.key,
                                int(self.mode.key) if self.mode.key else None,
                                float(self.br.key) if self.br.key else None,
-                               self.result.key, self.vehicle.key, self.map.key, self.kind.key)
+                               self.result.key, self.vehicle.key, self.map.key, self.kind.key, self.lineup.key)
         self.shown = shown
         for group in (self.maps_group, self.kinds_group, self.list_group, *self.habit_groups):
             group.set_visible(bool(shown))
@@ -172,6 +220,7 @@ class HistoryPage(ReplayPage):
 
         self.kinds.fill(self.summary_row(tr(KINDS.get(kind, N_("Other"))), part) for kind, part in history.by_kind(shown))
 
+        self.draw_lineups(shown, named, saved)
         place = standing.placement(shown)
         if place["battles"]:
             self.place_tiles.fill([(tr("average place"), f"{place['place']:.1f} / {place['players']:.0f}"),

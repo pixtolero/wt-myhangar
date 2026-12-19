@@ -478,3 +478,25 @@ class StandingTest(unittest.TestCase):
         self.assertEqual((extra["squad"], extra["mates"], extra["share"]), (2, [["2", "p2"]], 50.0))
         self.assertEqual((extra["air"], extra["ground"], extra["bots"], extra["captures"]), (2, 1, 3, 1))
         self.assertEqual((extra["ally_rank"], extra["ally_n"], extra["enemy_rank"], extra["enemy_n"]), (32.0, 3, 34.5, 2))
+
+
+class LineupTest(unittest.TestCase):
+    def test_exact_lineups(self):
+        from wt_myhangar.core import history, lineups
+        data = HistoryBalanceTest().data()
+
+        def b(time, vehicles, status):
+            return {"time": time, "mode": 1, "nation": "usa", "mine": 12, "top": 12, "status": status, "kills": 1,
+                    "deaths": 1, "assists": 0, "score": 100, "vehicles": vehicles}
+        battles = [b(1, ["a1", "a2"], "success"), b(2, ["a2", "a1"], "fail"),     # même alignement, autre ordre
+                   b(3, ["a1", "a2", "a3"], "success"), b(4, [], "success")]
+        key = lineups.key_of(["a2", "a1"])
+        self.assertEqual(key, "a1|a2")
+        rows = lineups.rows(battles)
+        self.assertEqual([(k, p["battles"]) for k, p in rows], [("a1|a2", 2), ("a1|a2|a3", 1)])
+        self.assertEqual(len(history.select(data, battles, lineup=key)), 2)
+        self.assertEqual(lineups.label(data, key, {}, []), "A1, A2")
+        self.assertEqual(lineups.label(data, "a1|a2|a3|p1", {}, []), "A1, A2, A3 +1")
+        saved = [{"vehicles": ["a2", "a1"], "name": "Mon roster"}]
+        self.assertEqual(lineups.label(data, key, {}, saved), "Mon roster")
+        self.assertEqual(lineups.label(data, key, {key: "Favori"}, saved), "Favori")

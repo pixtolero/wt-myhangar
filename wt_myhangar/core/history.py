@@ -4,7 +4,7 @@ import datetime as dt
 import io
 
 from ..gamedata import MODES, br_from_economic
-from . import matchmaking
+from . import lineups, matchmaking
 
 RESULTS = ("success", "fail", "other")
 KINDS = ("domination", "conquest", "battle", "other")
@@ -61,7 +61,7 @@ def nations_in(battles: list) -> list:
     return sorted({b["nation"] for b in battles if b["nation"]})
 
 
-def select(data, battles: list, nation="", branch="", mode=None, br=None, result="", vehicle="", map_id="", kind="") -> list:
+def select(data, battles: list, nation="", branch="", mode=None, br=None, result="", vehicle="", map_id="", kind="", lineup="") -> list:
     """Combats correspondant à tous les filtres renseignés, du plus récent au plus ancien.
 
     `vehicle` : le véhicule figure dans l'alignement (le replay ne dit pas lequel a été conduit).
@@ -74,6 +74,7 @@ def select(data, battles: list, nation="", branch="", mode=None, br=None, result
              and (not vehicle or vehicle in b["vehicles"])
              and (not map_id or b.get("map") == map_id)
              and (not kind or b.get("kind") == kind)
+             and (not lineup or lineups.key_of(b["vehicles"]) == lineup)
              and (not branch or matchmaking.branch_of(data, b["vehicles"]) == branch)]
     return sorted(found, key=lambda b: -b["time"])
 

@@ -5,7 +5,7 @@ import json
 FORMAT = 1
 # Ce qui a été saisi ou construit par l'utilisateur, avec le type attendu. Langue, accent et notifications
 # restent propres à chaque ordinateur.
-SECTIONS = {"owned": list, "lineups": list, "trackers": list, "grind": dict, "squadron": dict,
+SECTIONS = {"owned": list, "lineups": list, "lineup_names": dict, "trackers": list, "grind": dict, "squadron": dict,
             "roster": dict, "lfg": dict}
 
 
