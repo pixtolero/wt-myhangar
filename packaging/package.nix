@@ -16,7 +16,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "wt-myhangar";
-  version = "0.10.1";
+  version = "0.10.2";
 
   src = lib.cleanSource ../.;
 

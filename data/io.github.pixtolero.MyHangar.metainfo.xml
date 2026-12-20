@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.10.2" date="2026-12-20">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.2</url>
+      <description>
+        <p>Battle History keeps and resets its filters and can sort the battle list; Matchmaking counts the players above your BR; the replay scan now reports the files it set aside and why.</p>
+      </description>
+    </release>
     <release version="0.10.1" date="2026-12-20">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.1</url>
       <description>
