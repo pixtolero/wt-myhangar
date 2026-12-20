@@ -7,6 +7,7 @@ from ..i18n import N_, options, tr
 from .gi_setup import Adw, GLib, Gtk
 from .matchmaking_page import BRANCHES, STATUS, coloured, level, percent
 from .replay_page import ReplayPage
+from .predict_page import releases
 from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
 
 PAGE_SIZE = 40
@@ -40,6 +41,12 @@ class HistoryPage(ReplayPage):
             self.draw()
 
         everything = ("", tr("All"))
+        self.period = Combo(tr("Period"), [everything], "", lambda key: (self.update_period(key), changed(key)))
+        self.start = Adw.EntryRow(title=tr("From (YYYY-MM-DD)"), show_apply_button=True)
+        self.end = Adw.EntryRow(title=tr("To (YYYY-MM-DD)"), show_apply_button=True)
+        for entry in (self.start, self.end):
+            entry.set_visible(False)
+            entry.connect("apply", lambda _e: changed(""))
         self.nation = Combo(tr("Nation"), [everything, *options(NATIONS)], "", changed)
         self.branch = Combo(tr("Branch"), [everything, *options(BRANCHES)], "", changed)
         self.mode = Combo(tr("Game mode"), [everything, *((str(i), tr(m)) for i, m in enumerate(MODES))], "", changed)
@@ -50,7 +57,7 @@ class HistoryPage(ReplayPage):
         self.lineup = Combo(tr("Lineup"), [everything], "", changed, search=True)
         self.vehicle = Combo(tr("Vehicle"), [everything], "", changed, search=True)
         self.add(tr("My battles"), self.folder_row, self.account)
-        self.filters = self.add(tr("Filters"), self.nation, self.branch, self.mode, self.br, self.result,
+        self.filters = self.add(tr("Filters"), self.period, self.start, self.end, self.nation, self.branch, self.mode, self.br, self.result,
                                 self.map, self.kind, self.lineup, self.vehicle,
                                 description=tr("The replay lists your whole lineup, not the vehicle you drove: "
                                                "the vehicle filter keeps the battles where it was in your lineup."))
@@ -229,6 +236,19 @@ class HistoryPage(ReplayPage):
         self.limit += PAGE_SIZE
         self.draw()
 
+    def update_period(self, key):
+        for entry in (self.start, self.end):
+            entry.set_visible(key == "custom")
+
+    def period_items(self):
+        items = [("7d", tr("Last 7 days")), ("30d", tr("Last 30 days"))]
+        for release in history.released(releases(), dt.date.today()):
+            name = f" {release['name']}" if release.get("name") else ""
+            items.append((f"update:{release['version']}",
+                          tr("Since update {version}{name} ({date})", version=release["version"], name=name,
+                             date=release["release"])))
+        return [*items, ("custom", tr("Custom dates…"))]
+
     def refill(self, combo, items, keep):
         combo.set_items([("", tr("All")), *items], keep)
 
@@ -238,6 +258,12 @@ class HistoryPage(ReplayPage):
         battles = self.account_battles()
         if self.show_empty(battles):
             return
+        self.refill(self.period, self.period_items(), self.period.key)
+        since, until = history.period(self.period.key, releases(), dt.date.today(),
+                                      self.start.get_text(), self.end.get_text())
+        for entry in (self.start, self.end):
+            invalid = bool(entry.get_text().strip()) and history.parse_day(entry.get_text()) is None
+            (entry.add_css_class if invalid else entry.remove_css_class)("error")
         self.refill(self.br, [(str(b), f"BR {br_text(b)}") for b in history.brs(battles)], self.br.key)
         self.refill(self.map, [(m, history.map_name(m)) for m, _n in sorted(history.maps_in(battles).items(),
                                                                              key=lambda i: history.map_name(i[0]))],
@@ -252,7 +278,7 @@ class HistoryPage(ReplayPage):
         shown = history.select(data, battles, self.nation.key, self.branch.key,
                                int(self.mode.key) if self.mode.key else None,
                                float(self.br.key) if self.br.key else None,
-                               self.result.key, self.vehicle.key, self.map.key, self.kind.key, self.lineup.key)
+                               self.result.key, self.vehicle.key, self.map.key, self.kind.key, self.lineup.key, since, until)
         self.shown = shown
         for group in (self.maps_group, self.kinds_group, self.list_group, self.enemy_group, self.nations_group,
                       *self.habit_groups):

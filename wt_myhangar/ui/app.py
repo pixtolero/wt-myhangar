@@ -18,6 +18,7 @@ from .compare_page import ComparePage
 from .farm_page import FarmPage
 from .garage_page import GaragePage
 from .balance_page import BalancePage
+from .replay_page import ReplayPage
 from .grind_page import GrindPage
 from .heatmap_page import HeatmapPage
 from .history_page import HistoryPage
@@ -57,6 +58,9 @@ class Context:
     @property
     def mode(self) -> int:
         return self.state["mode"]
+
+
+AUTO_SCAN_SECONDS = 150        # même rythme que le projet d'origine ; le coup d'œil au dossier est très léger
 
 
 class Window(Adw.ApplicationWindow):
@@ -166,6 +170,7 @@ class Window(Adw.ApplicationWindow):
         self.update_timers = [GLib.timeout_add_seconds(15, self.first_update_check),
                               GLib.timeout_add_seconds(6 * 3600, self.periodic_update_check),
                               # Récapitulatif du dimanche : on regarde peu après le démarrage, puis toutes les 2 heures.
+                              GLib.timeout_add_seconds(AUTO_SCAN_SECONDS, self.auto_scan),
                               GLib.timeout_add_seconds(45, self.first_recap_check),
                               GLib.timeout_add_seconds(2 * 3600, self.periodic_recap_check)]
         self.connect("destroy", lambda *_: [GLib.source_remove(t) for t in (self.news_timer, *self.update_timers)])
@@ -318,6 +323,43 @@ class Window(Adw.ApplicationWindow):
                 note.set_icon(Gio.ThemedIcon.new(APP_ID))
                 note.set_default_action("app.show-predictions")
                 app.send_notification("estimate", note)
+
+    def battle_count(self) -> int:
+        accounts = self.ctx.replays[1]["accounts"] if self.ctx.replays else {}
+        return sum(len(a["battles"]) for a in accounts.values())
+
+    def auto_scan(self):
+        """Relit le dossier de replays quand il a changé, et met à jour l'onglet affiché."""
+        state = self.ctx.state
+        folder = state.data.get("replay_dir") or replays.guess_folder()
+        if (state["auto_scan"] and folder and self.ctx.data and self.ctx.replays
+                and not getattr(self, "auto_scanning", False)):
+            self.auto_scanning = True
+
+            def work():
+                mark = replays.fingerprint(folder)
+                return None if mark == getattr(self, "scan_mark", None) else (mark, replays.scan(folder))
+
+            def done(result):
+                self.auto_scanning = False
+                if not result:
+                    return
+                self.scan_mark, found = result
+                before = self.battle_count()
+                self.ctx.replays = (folder, found)
+                added = self.battle_count() - before
+                if added > 0:
+                    self.toast(tr("{n} new battles read from your replays", n=added) if added > 1
+                               else tr("1 new battle read from your replays"))
+                page = self.pages.get(self.current)
+                if added and isinstance(page, ReplayPage):
+                    page.draw()
+
+            def failed(_error):
+                self.auto_scanning = False
+
+            run_async(work, done, failed)
+        return True
 
     def first_recap_check(self):
         self.check_recap()
@@ -682,6 +724,11 @@ class Application(Adw.Application):
         alerts_group.add(switch(tr("Desktop notifications"), state["notify"],
                                 lambda value: state.__setitem__("notify", value),
                                 tr("New official news and changes to the next update estimate")))
+        scan_group = Adw.PreferencesGroup(title=tr("Replays"))
+        scan_group.add(switch(tr("Scan replays automatically"), state["auto_scan"],
+                              lambda value: state.__setitem__("auto_scan", value),
+                              tr("Checks the replay folder every few minutes and updates the battle tabs when a new "
+                                 "battle has been recorded")))
         recap_button = Gtk.Button(label=tr("Show now"), valign=Gtk.Align.CENTER)
         recap_button.connect("clicked", lambda _b: window.check_recap(
             manual=True, say=lambda text: dialog.add_toast(Adw.Toast(title=text, timeout=6))))
@@ -728,7 +775,7 @@ class Application(Adw.Application):
         login_row.set_sensitive(state["background"])
 
         page = Adw.PreferencesPage(icon_name="preferences-system-symbolic", title=tr("Preferences"))
-        for group in (appearance, alerts_group, background, updates):
+        for group in (appearance, alerts_group, scan_group, background, updates):
             page.add(group)
         dialog.add(page)
         dialog.connect("closed", lambda _d: setattr(self, "prefs", None))

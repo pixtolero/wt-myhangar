@@ -565,3 +565,57 @@ class SessionsTest(unittest.TestCase):
         self.assertEqual(sorted(stages), [(1, 3), (4, 6), (7, 9), (10, 10 ** 6)])
         self.assertEqual((stages[(1, 3)]["win_rate"], stages[(7, 9)]["win_rate"]), (100, 0))
         self.assertEqual([k for k, _p in sessions.by_stage(battles, tags)], [(1, 3)])      # 6 combats : un seul palier assez fourni
+
+
+class PeriodScanTest(unittest.TestCase):
+    RELEASES = [{"version": "2.61", "name": "A", "release": "2026-08-01"},
+                {"version": "2.62", "name": "B", "release": "2026-10-20"},
+                {"version": "2.63", "name": "C", "release": "2026-12-16"},
+                {"version": "2.64", "name": "", "release": None}]          # pas encore sortie
+
+    def test_released_skips_the_future(self):
+        import datetime as dt
+        from wt_myhangar.core import history
+        today = dt.date(2026, 12, 20)
+        self.assertEqual([r["version"] for r in history.released(self.RELEASES, today)], ["2.63", "2.62", "2.61"])
+        self.assertEqual([r["version"] for r in history.released(self.RELEASES, today, 1)], ["2.63"])
+        self.assertEqual([r["version"] for r in history.released(self.RELEASES, dt.date(2026, 12, 1))], ["2.62", "2.61"])
+
+    def test_period_bounds(self):
+        import datetime as dt
+        from wt_myhangar.core import history
+        today = dt.date(2026, 12, 20)
+        midnight = lambda y, m, d: dt.datetime(y, m, d).timestamp()
+        self.assertEqual(history.period("", self.RELEASES, today), (None, None))
+        self.assertEqual(history.period("7d", self.RELEASES, today), (midnight(2026, 12, 14), None))     # aujourd'hui compris
+        self.assertEqual(history.period("update:2.63", self.RELEASES, today), (midnight(2026, 12, 16), None))
+        self.assertEqual(history.period("update:9.99", self.RELEASES, today), (None, None))
+        self.assertEqual(history.period("custom", self.RELEASES, today, "2026-12-01", "2026-12-05"),
+                         (midnight(2026, 12, 1), midnight(2026, 12, 6)))                                 # fin incluse
+        self.assertEqual(history.period("custom", self.RELEASES, today, "n'importe quoi", ""), (None, None))
+
+    def test_select_by_dates(self):
+        import datetime as dt
+        from wt_myhangar.core import history
+        def b(day):
+            return {"time": dt.datetime(2026, 12, day, 12).timestamp(), "mode": 1, "nation": "usa", "mine": 12,
+                    "top": 12, "status": "success", "vehicles": []}
+        battles = [b(1), b(10), b(16), b(20)]
+        since, until = history.period("custom", [], dt.date(2026, 12, 20), "2026-12-10", "2026-12-16")
+        self.assertEqual(len(history.select(None, battles, since=since, until=until)), 2)
+        self.assertEqual(len(history.select(None, battles, since=history.period("update:2.63", self.RELEASES,
+                                                                                dt.date(2026, 12, 20))[0])), 2)
+
+    def test_fingerprint_changes_with_new_replay(self):
+        import tempfile
+        from pathlib import Path
+        from wt_myhangar import replays
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(replays.fingerprint(folder), (0, 0))
+            (Path(folder) / "a.wrpl").write_bytes(b"x")
+            first = replays.fingerprint(folder)
+            self.assertEqual(first[0], 1)
+            (Path(folder) / "sub").mkdir()
+            (Path(folder) / "sub" / "b.wrpl").write_bytes(b"y")
+            (Path(folder) / "note.txt").write_bytes(b"z")                # ignoré
+            self.assertEqual(replays.fingerprint(folder)[0], 2)

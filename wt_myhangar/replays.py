@@ -227,6 +227,18 @@ def read_replay(path: Path):
     return None
 
 
+def fingerprint(folder) -> tuple:
+    """(nombre de replays, date du plus récent) : un coup d'œil qui évite de relire un dossier inchangé."""
+    count, newest = 0, 0
+    for path in Path(folder).rglob("*.wrpl"):
+        try:
+            newest = max(newest, path.stat().st_mtime_ns)
+        except OSError:
+            continue
+        count += 1
+    return count, newest
+
+
 def scan(folder, progress=lambda done, total: None) -> dict:
     """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
     files = sorted(Path(folder).rglob("*.wrpl"))

@@ -68,7 +68,7 @@ already loaded. Your garage and trackers are stored in
 | My garage | Import the vehicles you played from your replays, remove them |
 | Nation Balance | Share of each tech tree you own by nation, branch and rank; trees to strengthen and the next vehicle to research |
 | Matchmaking | BR delta (top of the match − your lineup) from your replays, with statistics |
-| Battle History | Your battles filtered by nation, BR, result, map, game type and vehicle; per-map, per-type and per-lineup statistics, most seen enemy vehicles, place in the match, squad and team-strength results, streaks, game sessions, results by time of day and weekday, CSV export |
+| Battle History | Your battles filtered by nation, BR, result, map, game type and vehicle; per-map, per-type and per-lineup statistics, most seen enemy vehicles, place in the match, squad and team-strength results, streaks, game sessions, a period filter (dates or since a game update), results by time of day and weekday, CSV export |
 | Roster | Suggests lineups (nation, branch, top BR, slots) from your owned vehicles; save and manage lineups |
 | Statistics | K/D and win rate by mode, branch, nation and vehicle (with a period filter and a "most losses" ranking), with charts over time, computed from your replays (there is no official profile: Gaijin has no public API) |
 | Comparator | Two vehicles side by side (tanks, aircraft, helicopters, ships): speed, mass, base armour, rate of fire, plus a penetration calculator (game tables, HEAT, DeMarre, Lanz-Odermatt) — an estimate without ricochet or composite armour |
@@ -106,7 +106,7 @@ notification settings stay local to each machine.
 ## Background mode and tray icon
 
 In **Preferences → Background** you can keep My Hangar running when you close the window: the
-window is only hidden, so desktop notifications and update checks continue. Launch the app
+window is only hidden, so desktop notifications, update checks and the automatic replay scan continue. Launch the app
 again, or click a notification, to bring the window back; **Quit** (Ctrl+Q) really stops it.
 Two more options need that mode:
 

@@ -25,6 +25,11 @@ All notable changes to My Hangar are listed here. The format follows
 - Battle History: game sessions (battles starting less than 90 minutes apart, computed on all your battles so
   filters do not split them): number, battles per session, length, results by the battle's rank in its session
   (to spot a drop after a few hours) and the recent sessions.
+- Battle History: Period filter (last 7 or 30 days, since one of the last game updates, or custom dates).
+  The whole page follows it, so you can see the effect of a patch on your matchmaking.
+- Automatic replay scan (Preferences > Replays, on by default): every 2.5 minutes the app takes a quick look at
+  the replay folder and, only when it changed, reads the new replays, shows "N new battles read" and redraws
+  the open battle tab. It also runs in background mode.
 
 ### Changed
 - The replay cache is rebuilt once to read the new fields. Names of squadmates are kept only in that

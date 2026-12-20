@@ -61,7 +61,7 @@ def nations_in(battles: list) -> list:
     return sorted({b["nation"] for b in battles if b["nation"]})
 
 
-def select(data, battles: list, nation="", branch="", mode=None, br=None, result="", vehicle="", map_id="", kind="", lineup="") -> list:
+def select(data, battles: list, nation="", branch="", mode=None, br=None, result="", vehicle="", map_id="", kind="", lineup="", since=None, until=None) -> list:
     """Combats correspondant à tous les filtres renseignés, du plus récent au plus ancien.
 
     `vehicle` : le véhicule figure dans l'alignement (le replay ne dit pas lequel a été conduit).
@@ -74,6 +74,8 @@ def select(data, battles: list, nation="", branch="", mode=None, br=None, result
              and (not vehicle or vehicle in b["vehicles"])
              and (not map_id or b.get("map") == map_id)
              and (not kind or b.get("kind") == kind)
+             and (since is None or b["time"] >= since)
+             and (until is None or b["time"] < until)
              and (not lineup or lineups.key_of(b["vehicles"]) == lineup)
              and (not branch or matchmaking.branch_of(data, b["vehicles"]) == branch)]
     return sorted(found, key=lambda b: -b["time"])
@@ -133,3 +135,40 @@ def to_csv(data, battles: list) -> str:
                          b.get("bots", ""), b.get("captures", ""), b.get("team_kills", ""), _safe("; ".join(data.vehicles[v].name if v in data.vehicles else v
                                                      for v in b["vehicles"]))])
     return out.getvalue()
+
+
+def _midnight(day: dt.date) -> float:
+    return dt.datetime.combine(day, dt.time()).timestamp()
+
+
+def parse_day(text: str):
+    """Date AAAA-MM-JJ saisie par l'utilisateur, ou None si elle est vide ou invalide."""
+    try:
+        return dt.date.fromisoformat(text.strip())
+    except ValueError:
+        return None
+
+
+def released(releases: list, today: dt.date, count: int = 4) -> list:
+    """Les `count` dernières mises à jour déjà sorties, de la plus récente à la plus ancienne."""
+    done = [r for r in releases if r.get("release") and parse_day(r["release"]) and parse_day(r["release"]) <= today]
+    return done[::-1][:count]
+
+
+def period(key: str, releases: list, today: dt.date, start: str = "", end: str = ""):
+    """(depuis, jusqu'à) en secondes, début inclus et fin exclue ; None = sans borne.
+
+    `key` : "" (tout), "7d", "30d", "update:<version>" (depuis la sortie de cette mise à jour) ou "custom"
+    (dates `start` et `end` incluses, AAAA-MM-JJ ; une date invalide est ignorée).
+    """
+    if key in ("7d", "30d"):
+        return _midnight(today - dt.timedelta(days=int(key[:-1]) - 1)), None
+    if key.startswith("update:"):
+        found = next((parse_day(r["release"]) for r in releases
+                      if r["version"] == key[7:] and r.get("release")), None)
+        return (_midnight(found), None) if found else (None, None)
+    if key == "custom":
+        first, last = parse_day(start), parse_day(end)
+        return (_midnight(first) if first else None,
+                _midnight(last + dt.timedelta(days=1)) if last else None)
+    return None, None
