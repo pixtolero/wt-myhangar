@@ -5,7 +5,7 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
-## [Unreleased]
+## [0.10.3] - 2026-12-20
 
 ### Added
 - BR changes tab: the app keeps a snapshot of every BR and compares it with each new game version. It lists
@@ -19,6 +19,12 @@ All notable changes to My Hangar are listed here. The format follows
 - Roster: choose the vehicle sources (tech tree, premium, event / gift, squadron) used by suggestions and draws.
 - Roster: "Owned, in no lineup" lists the vehicles you own that are in none of your saved lineups, for the
   selected nation and branch, those never seen in your replays first.
+- Roster: "Include aircraft (combined battles)" adds aircraft to ground and naval lineups at their ground or
+  naval battle BR (read from the game data; the game gives none for arcade ground battles, which then use the
+  air BR). At most one aircraft per 4 slots; saved lineups remember it and their spread uses that BR.
+
+### Changed
+- The game data cache is rebuilt once to read the aircraft battle BRs.
 
 ## [0.10.2] - 2026-12-20
 

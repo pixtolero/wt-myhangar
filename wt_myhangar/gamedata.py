@@ -3,13 +3,13 @@ import csv
 import io
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 
 from . import i18n, net
 from .config import CACHE_DIR, DATAMINE
 from .i18n import N_, tr
 
-SCHEMA = 2
+SCHEMA = 3
 
 NATIONS = {"usa": N_("USA"), "germany": N_("Germany"), "ussr": N_("USSR"), "britain": N_("Great Britain"),
            "japan": N_("Japan"), "china": N_("China"), "italy": N_("Italy"), "france": N_("France"),
@@ -43,6 +43,16 @@ class Vehicle:
     rp_mul: float
     sl_mul: list      # [AB, RB, SB]
     repair: list      # [AB, RB, SB]
+    ground_br: list = field(default_factory=list)   # avions : BR en bataille terrestre [AB, RB, SB], vide sinon
+    naval_br: list = field(default_factory=list)    # avions : BR en bataille navale [AB, RB, SB], vide sinon
+
+    def fight_br(self, mode: int, group: str = "air") -> float:
+        """BR dans le type de bataille d'un alignement : un avion a un BR propre en combat terrestre ou naval."""
+        if self.branch in ("aviation", "helicopters"):
+            special = {"ground": self.ground_br, "naval": self.naval_br}.get(group)
+            if special:
+                return special[mode]
+        return self.br[mode]
 
     @property
     def reserve(self) -> bool:
@@ -87,6 +97,16 @@ def _shop_entries(column: dict):
             yield from _shop_entries(value)
 
 
+def _combined(cost: dict, kind: str, economic: list) -> list:
+    """BR d'un avion dans les batailles terrestres (« Tank ») ou navales (« Ship ») ; vide s'il n'y en a pas.
+
+    Le jeu ne donne pas toujours les trois modes : ceux qui manquent reprennent le BR aérien."""
+    keys = [f"economicRank{kind}{m}" for m in ("Arcade", "Historical", "Simulation")]
+    if not any(key in cost for key in keys):
+        return []
+    return [br_from_economic(cost.get(key, fallback)) for key, fallback in zip(keys, economic)]
+
+
 def build(wpcost: dict, shop: dict, names: dict) -> list:
     vehicles = []
     for country, branches in shop.items():
@@ -128,6 +148,8 @@ def build(wpcost: dict, shop: dict, names: dict) -> list:
                         rp_mul=cost.get("expMul", 1.0),
                         sl_mul=[cost.get(f"rewardMul{m}", 0) for m in ("Arcade", "Historical", "Simulation")],
                         repair=[cost.get(f"repairCost{m}", 0) for m in ("Arcade", "Historical", "Simulation")],
+                        ground_br=_combined(cost, "Tank", economic),
+                        naval_br=_combined(cost, "Ship", economic),
                     ))
                     order += 1
     return vehicles

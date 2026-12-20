@@ -69,7 +69,7 @@ already loaded. Your garage and trackers are stored in
 | Nation Balance | Share of each tech tree you own by nation, branch and rank; trees to strengthen and the next vehicle to research |
 | Matchmaking | BR delta (top of the match − your lineup) from your replays, with statistics and the number of players above your BR |
 | Battle History | Your battles filtered by nation, BR, result, map, game type and vehicle; per-map, per-type and per-lineup statistics, most seen enemy vehicles, place in the match, squad and team-strength results, streaks, game sessions, a period filter (dates or since a game update), results by time of day and weekday, CSV export |
-| Roster | Suggests or draws at random lineups (nation, branch, top BR, slots, vehicle type and sources) from your owned vehicles; save and manage lineups; vehicles in no lineup |
+| Roster | Suggests or draws at random lineups (nation, branch, top BR, slots, vehicle type and sources, optional aircraft in combined battles) from your owned vehicles; save and manage lineups; vehicles in no lineup |
 | BR changes | BR changes between game versions, for all, your or your lineup vehicles, with a "seen" mark and the lineups that now exceed 1.0 BR |
 | Statistics | K/D and win rate by mode, branch, nation and vehicle (with a period filter and a "most losses" ranking), with charts over time, computed from your replays (there is no official profile: Gaijin has no public API) |
 | Comparator | Two vehicles side by side (tanks, aircraft, helicopters, ships): speed, mass, base armour, rate of fire, plus a penetration calculator (game tables, HEAT, DeMarre, Lanz-Odermatt) — an estimate without ricochet or composite armour |

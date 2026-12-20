@@ -34,9 +34,12 @@ class RosterPage(Page):
             row = switch(tr(KINDS[key]), key in wanted, self.changed)
             self.source_rows[key] = row
             self.sources.add_row(row)
+        self.planes = switch(tr("Include aircraft (combined battles)"), saved.get("planes", False), self.changed,
+                             tr("Ground and naval lineups: add aircraft at their ground or naval battle BR"))
+        self.planes.set_visible(saved.get("group", "ground") != "air")
         self.unowned = switch(tr("Include tree vehicles I do not own"), saved.get("unowned", False), self.changed,
                               tr("Suggests research targets; premium and event vehicles are never suggested"))
-        self.add(tr("New lineup"), self.nation, self.group, self.top, self.slots, self.kind, self.sources, self.unowned,
+        self.add(tr("New lineup"), self.nation, self.group, self.top, self.slots, self.kind, self.sources, self.planes, self.unowned,
                  description=tr("Vehicles within 1.0 BR below the highest BR, for the game mode selected at the "
                                 "top of the window. Owned vehicles come from your replays and your garage."))
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
@@ -100,19 +103,24 @@ class RosterPage(Page):
         self.browsing = True
         self.refresh()
 
+    def use_planes(self, group=None) -> bool:
+        return (group or self.group.key) != "air" and self.planes.get_active()
+
     def kinds(self, group):
         """« Tous types » puis les classes de véhicules de la branche."""
-        found = self.ctx.data and roster.classes(self.ctx.data, group) or []
+        found = self.ctx.data and roster.classes(self.ctx.data, group, self.use_planes(group)) or []
         return [("", tr("Any type"))] + [(cls, cls.replace("_", " ")) for cls in found]
 
     def changed(self, *_):
         if hasattr(self, "saved"):
+            self.planes.set_visible(self.group.key != "air")
             self.kind.set_items(self.kinds(self.group.key), self.kind.key)
             self.rolled = None
             self.ctx.state["roster"] = {
                 "nation": self.nation.key, "group": self.group.key, "top": self.top.key,
                 "slots": int(self.slots.get_value()), "unowned": self.unowned.get_active(),
-                "cls": self.kind.key or "", "sources": self.chosen_sources()}
+                "cls": self.kind.key or "", "sources": self.chosen_sources(),
+                "planes": self.planes.get_active()}
             self.refresh()
 
     def chosen_sources(self) -> list:
@@ -124,7 +132,8 @@ class RosterPage(Page):
         if not data:
             return
         pool = (data, self.ctx.state.owned, self.nation.key, self.group.key, self.ctx.mode, self.top.key)
-        extra = dict(include_unowned=self.unowned.get_active(), cls=self.kind.key or "", sources=self.chosen_sources())
+        extra = dict(include_unowned=self.unowned.get_active(), cls=self.kind.key or "", sources=self.chosen_sources(),
+                     planes=self.use_planes())
         found = (picker(*pool, int(self.slots.get_value()), **extra) if picker is roster.roll
                  else picker(*pool, **extra))
         if not found:
@@ -154,7 +163,7 @@ class RosterPage(Page):
         if self.rolled is None:
             self.current = roster.suggest(data, owned, self.nation.key, self.group.key, mode, self.top.key,
                                           int(self.slots.get_value()), self.unowned.get_active(),
-                                          self.chosen_sources())
+                                          self.chosen_sources(), self.use_planes())
         mine = sum(v.id in owned for v in self.current)
         self.note.set_label(
             ((tr("Random draw") + " · ") if self.rolled is not None else "")
@@ -165,6 +174,7 @@ class RosterPage(Page):
         self.proposal.fill(
             [action_row(f"{index}. {v.name}",
                         f"BR {br_text(v.br[mode])} · {tr(KINDS[v.kind])} · " + v.cls.replace("_", " ")
+                        + (" · " + tr("combined battle BR") if roster.is_plane(v, self.group.key) else "")
                         + ("" if v.id in owned or v.reserve else " · " + tr("not owned")), vehicle=v)
              for index, v in enumerate(self.current, 1)], tr("Nothing to suggest."))
         self.draw_saved()
@@ -194,6 +204,7 @@ class RosterPage(Page):
         name = self.name.get_text().strip() or tr("Lineup {n}", n=len(stored) + 1)
         stored.append({"id": uuid.uuid4().hex[:8], "name": name, "nation": self.nation.key,
                        "group": self.group.key, "mode": self.ctx.mode, "top": self.top.key,
+                       "planes": self.use_planes(),
                        "vehicles": [v.id for v in self.current]})
         self.ctx.state["lineups"] = stored
         self.name.set_text("")
@@ -224,7 +235,8 @@ class RosterPage(Page):
                              f"BR {lineup['top']:.1f} · {tr(('Arcade', 'Realistic', 'Simulator')[mode])} · "
                              + tr("{n} vehicles", n=len(vehicles)))
             for v in vehicles:
-                row.add_row(action_row(v.name, f"BR {br_text(v.br[mode])} · " + v.cls.replace("_", " ")
+                row.add_row(action_row(v.name, f"BR {br_text(v.fight_br(mode, lineup['group']))} · "
+                                       + v.cls.replace("_", " ")
                                        + ("" if v.id in owned or v.reserve else " · " + tr("not owned")), vehicle=v))
             delete = Gtk.Button(label=tr("Delete"), css_classes=["destructive-action"], valign=Gtk.Align.CENTER)
             delete.connect("clicked", lambda _b, i=lineup["id"]: self.remove(i))

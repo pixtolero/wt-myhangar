@@ -225,6 +225,41 @@ class RosterTest(unittest.TestCase):
         self.assertEqual({v.id for v, _ in ground}, {"m2", "td"})
         self.assertEqual(roster.unused(data, owned, [{"vehicles": ["m1", "m2", "td", "fighter"]}], set(), 1), [])
 
+    def test_aircraft_in_ground_lineups_use_the_combined_battle_br(self):
+        import random
+        from dataclasses import replace
+        from wt_myhangar.core import roster
+        data = self.data()
+        data.vehicles["fighter"] = replace(data.vehicles["fighter"], br=[8.0] * 3, ground_br=[5.0, 5.3, 5.7])
+        data.vehicles["jet"] = replace(data.vehicles["fighter"], id="jet", br=[5.7] * 3, ground_br=[])
+        owned = {"m1", "m2", "td", "hv", "aa", "fighter", "jet"}
+        without = roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8)
+        self.assertNotIn("fighter", [v.id for v in without])
+        lineup = roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8, planes=True)
+        plane = [v for v in lineup if v.branch == "aviation"]
+        self.assertEqual([(v.id, v.br[1]) for v in plane], [("fighter", 5.3)])       # BR terrestre, pas 8.0 ; « jet » sans BR terrestre exclu
+        self.assertLessEqual(roster.spread(lineup, 1), 1.0)
+        self.assertEqual(len(roster.suggest(data, owned, "germany", "ground", 1, 5.7, 3, planes=True)), 3)
+        self.assertEqual([v for v in roster.suggest(data, owned, "germany", "ground", 1, 5.7, 3, planes=True)
+                          if v.branch == "aviation"], [])                            # trop peu d'emplacements pour un avion
+        for seed in range(10):
+            rolled = roster.roll(data, owned, "germany", "ground", 1, 5.7, 8, planes=True, rng=random.Random(seed))
+            self.assertLessEqual(roster.spread(rolled, 1), 1.0)
+            self.assertLessEqual(sum(v.branch == "aviation" for v in rolled), 2)
+        only = roster.roll(data, owned, "germany", "ground", 1, 5.7, 8, cls="fighter", planes=True)
+        self.assertEqual([v.id for v in only], ["fighter"])
+        self.assertIn("fighter", roster.classes(data, "ground", True))
+        self.assertNotIn("fighter", roster.classes(data, "ground"))
+        self.assertEqual(data.vehicles["fighter"].fight_br(1, "ground"), 5.3)
+        self.assertEqual(data.vehicles["fighter"].fight_br(1, "air"), 8.0)
+        self.assertEqual(data.vehicles["fighter"].fight_br(1, "naval"), 8.0)       # pas de BR naval : BR aérien
+
+    def test_combined_br_read_from_wpcost(self):
+        from wt_myhangar.gamedata import _combined
+        cost = {"economicRankTankHistorical": 40, "economicRankTankSimulation": 36}
+        self.assertEqual(_combined(cost, "Tank", [43, 43, 43]), [15.3, 14.3, 13.0])
+        self.assertEqual(_combined(cost, "Ship", [43, 43, 43]), [])
+
 
 class BrChangesTest(unittest.TestCase):
     @staticmethod

@@ -67,7 +67,7 @@ def lineups_to_check(data, record: dict, lineups: list) -> list:
         moved = [v for v in vehicles if v.id in changes and changes[v.id]["old"][mode] != changes[v.id]["new"][mode]]
         if not moved:
             continue
-        brs = [v.br[mode] for v in vehicles]
+        brs = [v.fight_br(mode, lineup.get("group", "air")) for v in vehicles]
         gap = round(max(brs) - min(brs), 1)
         found.append((lineup, gap, moved, gap > MAX_SPREAD))
     return sorted(found, key=lambda item: (not item[3], -item[1]))

@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.10.3" date="2026-12-20">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.3</url>
+      <description>
+        <p>New BR changes tab that compares the BRs with the previous game version; the Roster can draw lineups at random, choose vehicle sources, list vehicles in no lineup and add aircraft to ground and naval lineups at their combined battle BR.</p>
+      </description>
+    </release>
     <release version="0.10.2" date="2026-12-20">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.2</url>
       <description>
