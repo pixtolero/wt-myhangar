@@ -1,4 +1,4 @@
-%{!?ver:%global ver 0.10.0}
+%{!?ver:%global ver 0.10.1}
 %global debug_package %{nil}
 
 Name:           wt-myhangar
@@ -41,6 +41,9 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} COMPILE=no
 %{_datadir}/licenses/%{name}
 
 %changelog
+* Sun Dec 20 2026 pixtolero <pixtolero@users.noreply.github.com> - 0.10.1-1
+- Release 0.10.1 (see CHANGELOG.md)
+
 * Sat Dec 19 2026 pixtolero <pixtolero@users.noreply.github.com> - 0.10.0-1
 - Release 0.10.0 (see CHANGELOG.md)
 

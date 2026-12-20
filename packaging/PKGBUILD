@@ -1,6 +1,6 @@
 # Maintainer: pixtolero <pixtolero@users.noreply.github.com>
 pkgname=wt-myhangar
-pkgver=0.10.0
+pkgver=0.10.1
 pkgrel=1
 pkgdesc="Unofficial War Thunder companion (GTK 4 / libadwaita)"
 arch=('any')

@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.10.1" date="2026-12-20">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.1</url>
+      <description>
+        <p>Battle History grows: place in the match, squad and team-strength results, kills and objectives, results by exact lineup, most seen enemy vehicles, game sessions and a period filter. Replays are now scanned automatically.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-19">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.0</url>
       <description>
