@@ -10,6 +10,8 @@ from .replay_page import ReplayPage
 from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
 
 BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
+ABOVE = {"none": N_("None above your BR"), "few": N_("1 to 3 above your BR"),
+         "several": N_("4 to 7 above your BR"), "many": N_("8 or more above your BR")}
 STEP_NAMES = (N_("Top of the match (+0.0)"), "+0.3", "+0.7", N_("Full uptier (+1.0 or more)"))
 WINDOW = 20
 STATUS = {"success": N_("Victory"), "fail": N_("Defeat")}
@@ -42,8 +44,13 @@ class MatchmakingPage(ReplayPage):
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
         self.add(tr("Overview"), self.note, self.tiles)
         self.steps, self.brackets, self.recent = Rows(), Rows(), Rows()
+        self.above_tiles, self.above_rows = Tiles(), Rows()
+        self.above_rows.set_margin_top(12)
         self.br_chart, self.spread_chart = Chart(), Chart()
         self.details = [self.add(tr("BR spread"), self.steps),
+                        self.add(tr("Players above your BR"), self.above_tiles, self.above_rows,
+                                 description=tr("Players whose BR is higher than yours, in both teams. When a replay "
+                                                "lists only some of the players, the total is estimated.")),
                         self.add(tr("BR played over time"), self.br_chart,
                                  description=tr("Moving average over the last {n} battles", n=WINDOW)),
                         self.add(tr("BR spread over time"), self.spread_chart),
@@ -73,6 +80,19 @@ class MatchmakingPage(ReplayPage):
                          (tr("top of the match"), percent(total["top"]), "mm-0"),
                          (tr("full uptiers"), percent(total["full"]), "mm-3"),
                          (tr("kills / deaths"), "—" if total["kd"] is None else f"{total['kd']:.2f}")])
+
+        above = matchmaking.above_overview(shown)
+        self.above_tiles.fill([] if not above["battles"] else [
+            (tr("average above your BR"), f"{above['average']:.1f}", level(above["average"] / 4)),
+            (tr("battles with nobody above"), percent(above["none"]), "mm-0"),
+            (tr("most in one battle"), str(above["most"]), "mm-3")])
+        self.above_rows.fill(
+            (action_row(tr(ABOVE[key]), tr("battles: {n}", n=part["battles"]) + " · "
+                        + tr("win rate {rate}", rate=percent(part["win_rate"])) + " · "
+                        + tr("kills {kills} · deaths {deaths} · score {score}", kills=f"{part['kills']:.1f}",
+                             deaths=f"{part['deaths']:.1f}", score=fmt(part["score"])))
+             for key, part in matchmaking.by_above(shown)),
+            tr("Too few players are known in these replays."))
 
         points = matchmaking.evolution(shown, WINDOW)
         brs = [br for _t, br, _s in points]
@@ -116,5 +136,8 @@ class MatchmakingPage(ReplayPage):
                      f"{br_text(br_from_economic(battle['top']))} · {tr(STATUS.get(battle['status'], N_('No result')))}")
             text = when + " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=battle["kills"],
                                      deaths=battle["deaths"], score=fmt(battle["score"]))
+            above_n = matchmaking.above_count(battle)
+            if above_n:
+                text += " · " + tr("{n} players above your BR", n=above_n)
             rows.append(action_row(title, f"{text}\n{names}", [coloured(f"+{matchmaking.spread(battle):.1f}", level(matchmaking.spread(battle)))]))
         self.recent.fill(rows)

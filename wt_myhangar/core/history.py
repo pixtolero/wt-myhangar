@@ -172,3 +172,20 @@ def period(key: str, releases: list, today: dt.date, start: str = "", end: str =
         return (_midnight(first) if first else None,
                 _midnight(last + dt.timedelta(days=1)) if last else None)
     return None, None
+
+
+SORTS = ("newest", "oldest", "score", "place", "kills", "spread", "above")
+
+
+def sort(battles: list, key: str) -> list:
+    """Trie la liste des combats ; à égalité, le plus récent d'abord. Une valeur inconnue passe en dernier."""
+    def above(b):
+        n = matchmaking.above_count(b)
+        return (1, 0) if n is None else (0, -n)         # beaucoup de joueurs au-dessus d'abord, inconnu en dernier
+    ordered = sorted(battles, key=lambda b: -b["time"])
+    keys = {"oldest": lambda b: b["time"], "score": lambda b: -b["score"],
+            "place": lambda b: b.get("place") or 10 ** 6, "kills": lambda b: -b["kills"],
+            "spread": lambda b: -matchmaking.spread(b), "above": above}
+    if key in keys:
+        ordered.sort(key=keys[key])
+    return ordered

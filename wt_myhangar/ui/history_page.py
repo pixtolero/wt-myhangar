@@ -25,6 +25,9 @@ COMBAT = (("air", N_("air kills")), ("ground", N_("ground kills")), ("naval", N_
           ("zone_damage", N_("zone damage")), ("award_damage", N_("damage awards")),
           ("evades", N_("missiles evaded")), ("intercepts", N_("shells intercepted")),
           ("team_kills", N_("team kills")))
+SORTS = {"newest": N_("Newest first"), "oldest": N_("Oldest first"), "score": N_("Highest score"),
+         "place": N_("Best place"), "kills": N_("Most kills"), "spread": N_("Biggest uptier"),
+         "above": N_("Most players above your BR")}
 RESULTS = {"success": N_("Victory"), "fail": N_("Defeat"), "other": N_("No result")}
 
 
@@ -36,29 +39,43 @@ class HistoryPage(ReplayPage):
         super().__init__(ctx)
         self.limit = PAGE_SIZE
 
+        self.quiet = False                      # vrai pendant une réinitialisation : un seul redessin à la fin
+        saved = ctx.state["history_filters"]
+        # Filtres dont la liste de choix dépend des replays : leur valeur mémorisée est rétablie au premier dessin.
+        self.wanted = {name: saved.get(name, "") for name in ("period", "br", "map", "lineup", "vehicle")}
+
         def changed(_key):
+            if self.quiet:
+                return
             self.limit = PAGE_SIZE
+            self.save_filters()
             self.draw()
 
         everything = ("", tr("All"))
-        self.period = Combo(tr("Period"), [everything], "", lambda key: (self.update_period(key), changed(key)))
-        self.start = Adw.EntryRow(title=tr("From (YYYY-MM-DD)"), show_apply_button=True)
-        self.end = Adw.EntryRow(title=tr("To (YYYY-MM-DD)"), show_apply_button=True)
+        self.period = Combo(tr("Period"), [everything], "",
+                            lambda key: (self.update_period(key), changed(key)))
+        self.start = Adw.EntryRow(title=tr("From (YYYY-MM-DD)"), show_apply_button=True, text=saved.get("start", ""))
+        self.end = Adw.EntryRow(title=tr("To (YYYY-MM-DD)"), show_apply_button=True, text=saved.get("end", ""))
         for entry in (self.start, self.end):
             entry.set_visible(False)
             entry.connect("apply", lambda _e: changed(""))
-        self.nation = Combo(tr("Nation"), [everything, *options(NATIONS)], "", changed)
-        self.branch = Combo(tr("Branch"), [everything, *options(BRANCHES)], "", changed)
-        self.mode = Combo(tr("Game mode"), [everything, *((str(i), tr(m)) for i, m in enumerate(MODES))], "", changed)
+        self.nation = Combo(tr("Nation"), [everything, *options(NATIONS)], saved.get("nation", ""), changed)
+        self.branch = Combo(tr("Branch"), [everything, *options(BRANCHES)], saved.get("branch", ""), changed)
+        self.mode = Combo(tr("Game mode"), [everything, *((str(i), tr(m)) for i, m in enumerate(MODES))],
+                          saved.get("mode", ""), changed)
         self.br = Combo(tr("BR"), [everything], "", changed)
-        self.result = Combo(tr("Result"), [everything, *options(RESULTS)], "", changed)
+        self.result = Combo(tr("Result"), [everything, *options(RESULTS)], saved.get("result", ""), changed)
         self.map = Combo(tr("Map"), [everything], "", changed, search=True)
-        self.kind = Combo(tr("Game type"), [everything, *options(KINDS)], "", changed)
+        self.kind = Combo(tr("Game type"), [everything, *options(KINDS)], saved.get("kind", ""), changed)
         self.lineup = Combo(tr("Lineup"), [everything], "", changed, search=True)
         self.vehicle = Combo(tr("Vehicle"), [everything], "", changed, search=True)
+        self.sort = Combo(tr("Sort by"), options(SORTS), saved.get("sort") if saved.get("sort") in SORTS else "newest",
+                          changed)
+        self.reset = Gtk.Button(label=tr("Reset filters"), halign=Gtk.Align.CENTER, css_classes=["pill"])
+        self.reset.connect("clicked", lambda _b: self.reset_filters())
         self.add(tr("My battles"), self.folder_row, self.account)
-        self.filters = self.add(tr("Filters"), self.period, self.start, self.end, self.nation, self.branch, self.mode, self.br, self.result,
-                                self.map, self.kind, self.lineup, self.vehicle,
+        self.filters = self.add(tr("Filters"), self.period, self.start, self.end, self.nation, self.branch, self.mode,
+                                self.br, self.result, self.map, self.kind, self.lineup, self.vehicle,
                                 description=tr("The replay lists your whole lineup, not the vehicle you drove: "
                                                "the vehicle filter keeps the battles where it was in your lineup."))
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
@@ -107,7 +124,8 @@ class HistoryPage(ReplayPage):
             self.add(tr("Streaks"), self.streak_tiles),
             self.add(tr("By time of day"), self.slots, description=tr("Your local time, at the start of the battle.")),
             self.add(tr("By day of week"), self.days)]
-        self.list_group = self.add(tr("Battles"), self.battles)
+        self.filters.add(self.reset)
+        self.list_group = self.add(tr("Battles"), self.sort, self.battles)
         export = Gtk.Button(label=tr("Export as CSV…"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         export.connect("clicked", lambda _b: self.export_csv())
         self.list_group.add(export)
@@ -236,6 +254,30 @@ class HistoryPage(ReplayPage):
         self.limit += PAGE_SIZE
         self.draw()
 
+    def filter_values(self) -> dict:
+        values = {name: getattr(self, name).key or "" for name in
+                  ("period", "nation", "branch", "mode", "br", "result", "map", "kind", "lineup", "vehicle", "sort")}
+        return {**values, "start": self.start.get_text(), "end": self.end.get_text()}
+
+    def save_filters(self):
+        self.ctx.state["history_filters"] = self.filter_values()
+
+    def reset_filters(self):
+        """Remet tous les filtres sur « Tout » (le tri est conservé) et ne redessine qu'une fois."""
+        self.quiet = True
+        try:
+            for combo in (self.period, self.nation, self.branch, self.mode, self.br, self.result, self.map,
+                          self.kind, self.lineup, self.vehicle):
+                combo.select("")
+            for entry in (self.start, self.end):
+                entry.set_text("")
+            self.update_period("")
+        finally:
+            self.quiet = False
+        self.limit = PAGE_SIZE
+        self.save_filters()
+        self.draw()
+
     def update_period(self, key):
         for entry in (self.start, self.end):
             entry.set_visible(key == "custom")
@@ -258,22 +300,25 @@ class HistoryPage(ReplayPage):
         battles = self.account_battles()
         if self.show_empty(battles):
             return
-        self.refill(self.period, self.period_items(), self.period.key)
+        wanted, self.wanted = self.wanted, {}
+        self.refill(self.period, self.period_items(), self.period.key or wanted.get("period"))
+        self.update_period(self.period.key)
         since, until = history.period(self.period.key, releases(), dt.date.today(),
                                       self.start.get_text(), self.end.get_text())
         for entry in (self.start, self.end):
             invalid = bool(entry.get_text().strip()) and history.parse_day(entry.get_text()) is None
             (entry.add_css_class if invalid else entry.remove_css_class)("error")
-        self.refill(self.br, [(str(b), f"BR {br_text(b)}") for b in history.brs(battles)], self.br.key)
+        self.refill(self.br, [(str(b), f"BR {br_text(b)}") for b in history.brs(battles)],
+                    self.br.key or wanted.get("br"))
         self.refill(self.map, [(m, history.map_name(m)) for m, _n in sorted(history.maps_in(battles).items(),
                                                                              key=lambda i: history.map_name(i[0]))],
-                    self.map.key)
+                    self.map.key or wanted.get("map"))
         owned = history.vehicles_in(battles)
         names = sorted(((v, data.vehicles[v].name) for v in owned if v in data.vehicles), key=lambda i: i[1].lower())
-        self.refill(self.vehicle, names, self.vehicle.key)
+        self.refill(self.vehicle, names, self.vehicle.key or wanted.get("vehicle"))
         named, saved = self.ctx.state["lineup_names"], self.ctx.state["lineups"]
         self.refill(self.lineup, [(key, f"{lineups.label(data, key, named, saved)} ({part['battles']})")
-                                  for key, part in lineups.rows(battles)], self.lineup.key)
+                                  for key, part in lineups.rows(battles)], self.lineup.key or wanted.get("lineup"))
 
         shown = history.select(data, battles, self.nation.key, self.branch.key,
                                int(self.mode.key) if self.mode.key else None,
@@ -345,13 +390,16 @@ class HistoryPage(ReplayPage):
         self.days.fill(self.summary_row(tr(WEEKDAYS[day]), part) for day, part in habits.by_weekday(shown))
 
         rows = []
-        for battle in shown[:self.limit]:
+        for battle in history.sort(shown, self.sort.key)[:self.limit]:
             when = dt.datetime.fromtimestamp(battle["time"]).strftime(tr("%d/%m/%Y, %H:%M"))
             lineup = ", ".join(data.vehicles[v].name for v in battle["vehicles"] if v in data.vehicles)
             place = history.map_name(battle.get("map", ""))
             title = (f"{place + ' · ' if place else ''}BR {br_text(br_from_economic(battle['mine']))} → "
                      f"{br_text(br_from_economic(battle['top']))} · {tr(STATUS.get(battle['status'], N_('No result')))}")
             text = when + " · " + tr(MODES[battle["mode"]]) if battle["mode"] is not None else when
+            above = matchmaking.above_count(battle)
+            if above:
+                text += " · " + tr("{n} players above your BR", n=above)
             if battle.get("place"):
                 text += " · " + tr("place {place} of {players}", place=battle["place"], players=battle["players"])
             text += " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=battle["kills"],

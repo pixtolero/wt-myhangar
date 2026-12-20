@@ -619,3 +619,53 @@ class PeriodScanTest(unittest.TestCase):
             (Path(folder) / "sub" / "b.wrpl").write_bytes(b"y")
             (Path(folder) / "note.txt").write_bytes(b"z")                # ignoré
             self.assertEqual(replays.fingerprint(folder)[0], 2)
+
+
+class AboveSortTest(unittest.TestCase):
+    @staticmethod
+    def battle(time, **fields):
+        base = {"time": time, "mode": 1, "nation": "usa", "mine": 36, "top": 36, "status": "success", "kills": 1,
+                "deaths": 1, "assists": 0, "score": 100, "vehicles": [], "players": 32, "place": 10,
+                "above": 0, "known": 31}
+        return {**base, **fields}
+
+    def test_above_count(self):
+        from wt_myhangar.core import matchmaking
+        self.assertEqual(matchmaking.above_count(self.battle(1, above=4)), 4)                 # tous les rangs sont connus
+        self.assertEqual(matchmaking.above_count(self.battle(1, above=3, known=15)), 6)       # 3 sur 15 connus -> ~6 sur 31
+        self.assertIsNone(matchmaking.above_count(self.battle(1, above=3, known=5)))          # trop peu de rangs connus
+        self.assertIsNone(matchmaking.above_count({"time": 1}))                               # ancien cache
+
+    def test_by_above_and_overview(self):
+        from wt_myhangar.core import matchmaking
+        battles = [self.battle(1), self.battle(2, above=2), self.battle(3, above=9), self.battle(4, above=5),
+                   self.battle(5, known=2)]
+        self.assertEqual([k for k, _p in matchmaking.by_above(battles)], ["none", "few", "several", "many"])
+        total = matchmaking.above_overview(battles)
+        self.assertEqual((total["battles"], total["most"], total["none"]), (4, 9, 25.0))
+        self.assertAlmostEqual(total["average"], (0 + 2 + 9 + 5) / 4)
+        self.assertEqual(matchmaking.above_overview([{"time": 1}]), {"battles": 0})
+
+    def test_sort(self):
+        from wt_myhangar.core import history
+        a = self.battle(1, score=500, place=3, kills=0, top=39, above=7)
+        b = self.battle(2, score=100, place=20, kills=5)
+        c = self.battle(3, score=300, place=1, kills=2, known=0)          # nombre au-dessus inconnu
+        battles = [b, c, a]
+        order = lambda key: [x["time"] for x in history.sort(battles, key)]
+        self.assertEqual(order("newest"), [3, 2, 1])
+        self.assertEqual(order("oldest"), [1, 2, 3])
+        self.assertEqual(order("score"), [1, 3, 2])
+        self.assertEqual(order("place"), [3, 1, 2])
+        self.assertEqual(order("kills"), [2, 3, 1])
+        self.assertEqual(order("spread"), [1, 3, 2])                      # le plus gros uptier d'abord, puis le plus récent
+        self.assertEqual(order("above"), [1, 2, 3])                       # 7 au-dessus, puis 0, puis l'inconnu
+        self.assertEqual(order("n'importe quoi"), [3, 2, 1])
+
+    def test_replay_counts_players_above(self):
+        from wt_myhangar import replays
+        players = [{"id": 1, "team": 1, "mrank": 36, "crafts": {}}, {"id": 2, "team": 1, "mrank": 37, "crafts": {}},
+                   {"id": 3, "team": 2, "mrank": 36, "crafts": {}}, {"id": 4, "team": 2, "mrank": 39, "crafts": {}},
+                   {"id": 5, "team": 2, "crafts": {}}]                      # rang inconnu : ni compté ni au-dessus
+        extra = replays._standing({}, "1", players, players[0])
+        self.assertEqual((extra["above"], extra["known"]), (2, 3))

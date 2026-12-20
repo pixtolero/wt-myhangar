@@ -158,6 +158,8 @@ def _standing(results, author, players, me) -> dict:
     squad = [p for p in mates if squad_id and p.get("squadId") == squad_id and str(p.get("userId")) != author]
     allies = [q.get("mrank") for q in players if q.get("team") == team and isinstance(q.get("mrank"), int)]
     enemies = [q.get("mrank") for q in players if q.get("team") not in (team, 0) and isinstance(q.get("mrank"), int)]
+    mine_rank = me.get("mrank") if isinstance(me.get("mrank"), int) else None
+    others = [q["mrank"] for q in players if str(q.get("id")) != author and isinstance(q.get("mrank"), int)]
     place = lambda group: 1 + sum(_number(p.get("score")) > score for p in group)
     return {
         "players": len(everyone), "place": place(everyone) if mine else 0, "team_place": place(mates) if mine else 0,
@@ -167,6 +169,9 @@ def _standing(results, author, players, me) -> dict:
         # Alignements des autres joueurs (véhicules seulement : ni pseudo ni identifiant).
         "enemies": [_lineup(q) for q in players if q.get("team") not in (team, 0)],
         "allies": [_lineup(q) for q in players if q.get("team") == team and str(q.get("id")) != author],
+        # Joueurs dont le BR est plus haut que le tien, parmi ceux dont le rang est connu.
+        "above": sum(rank > mine_rank for rank in others) if mine_rank is not None else 0,
+        "known": len(others) if mine_rank is not None else 0,
         "ally_rank": _average(allies), "ally_n": len(allies),
         "enemy_rank": _average(enemies), "enemy_n": len(enemies),
         "air": _number(mine.get("kills")), "ground": _number(mine.get("groundKills")),
@@ -242,7 +247,7 @@ def fingerprint(folder) -> tuple:
 def scan(folder, progress=lambda done, total: None) -> dict:
     """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
     files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-7.json"
+    cache_path = CACHE_DIR / "replays-8.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

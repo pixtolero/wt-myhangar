@@ -30,6 +30,7 @@ DEFAULTS = {
     "trackers": [],          # événements et battle pass suivis
     "squadron": {"weekly": 0, "progress": {}},
     "roster": {},            # derniers choix de l'onglet Roster
+    "history_filters": {},   # derniers filtres et tri de Battle History
     "lineup_names": {},      # noms donnés aux alignements des replays : {clé: nom}
     "lineups": [],           # lineups enregistrés
     "lfg": {},               # derniers choix de l'annonce « recherche d'escouade »

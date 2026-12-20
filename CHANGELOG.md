@@ -5,6 +5,20 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Battle History: a "Reset filters" button, and the filters and sort are remembered between sessions.
+- Battle History: sort the battle list (newest, oldest, highest score, best place, most kills, biggest
+  uptier, most players above your BR).
+- Matchmaking: players above your BR. Each replay gives every player's rank, so the app counts how many
+  players have a higher BR than you (an estimate when a replay lists only some of the players), with the
+  average, the share of battles with nobody above, results by number of players above, and the number on
+  each recent battle.
+
+### Changed
+- The replay cache is rebuilt once to read the players' ranks.
+
 ## [0.10.1] - 2026-12-20
 
 ### Added
