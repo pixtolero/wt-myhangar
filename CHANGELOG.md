@@ -5,6 +5,21 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- BR changes tab: the app keeps a snapshot of every BR and compares it with each new game version. It lists
+  the vehicles whose BR changed in the selected game mode (old and new BR, raised or lowered), filtered on all
+  vehicles, your vehicles or the vehicles of your lineups, with a "seen" mark per vehicle and for the whole
+  list. Saved lineups that contain a changed vehicle are listed first when their spread now exceeds 1.0 BR.
+  Changes you have not marked as seen carry over to the next version. A message tells you when a new version
+  changed BRs.
+- Roster: "Roll a vehicle" and "Roll a lineup" draw at random, within the BR range and 1.0 BR spread, among the
+  owned vehicles (and tree vehicles you do not own if you ask for them), with a vehicle type filter.
+- Roster: choose the vehicle sources (tech tree, premium, event / gift, squadron) used by suggestions and draws.
+- Roster: "Owned, in no lineup" lists the vehicles you own that are in none of your saved lineups, for the
+  selected nation and branch, those never seen in your replays first.
+
 ## [0.10.2] - 2026-12-20
 
 ### Added

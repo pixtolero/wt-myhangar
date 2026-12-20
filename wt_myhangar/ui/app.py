@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import APP_ID, __version__, gamedata, i18n, net, replays, stats
 from ..config import RELEASES_API
-from ..core import alerts, appupdate, backup, history, meta, predict, recap
+from ..core import alerts, appupdate, backup, brchanges, history, meta, predict, recap
 from ..i18n import N_, tr
 from ..state import State
 from .. import autostart
@@ -18,6 +18,7 @@ from .compare_page import ComparePage
 from .farm_page import FarmPage
 from .garage_page import GaragePage
 from .balance_page import BalancePage
+from .changes_page import ChangesPage
 from .replay_page import ReplayPage
 from .grind_page import GrindPage
 from .heatmap_page import HeatmapPage
@@ -32,7 +33,7 @@ from .squadron_page import SquadronPage
 from .widgets import Combo, action_row, run_async, switch
 
 # Sidebar sections, in display order: (title, pages).
-SECTIONS = [(N_("Progression"), ["grind", "garage", "balance", "roster", "squadron", "planner"]),
+SECTIONS = [(N_("Progression"), ["grind", "garage", "balance", "roster", "changes", "squadron", "planner"]),
             (N_("Analysis"), ["matchmaking", "history", "statistics", "compare"]),
             (N_("Community"), ["meta", "heatmap", "predictions", "lfg"]),
             (N_("Tools"), ["farming", "bombing"])]
@@ -40,7 +41,7 @@ _CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": Matchmaking
             "statistics": CareerPage, "compare": ComparePage, "lfg": LfgPage, "planner": PlannerPage,
             "farming": FarmPage, "squadron": SquadronPage, "meta": MetaPage, "heatmap": HeatmapPage,
             "bombing": BombingPage, "predictions": PredictPage, "balance": BalancePage,
-            "history": HistoryPage}
+            "history": HistoryPage, "changes": ChangesPage}
 PAGES = [(key, _CLASSES[key]) for _title, keys in SECTIONS for key in keys]
 SECTION_OF = {key: title for title, keys in SECTIONS for key in keys}
 
@@ -475,6 +476,7 @@ class Window(Adw.ApplicationWindow):
         def done(data):
             data.rename(i18n.language())       # la langue a pu changer pendant le chargement
             self.ctx.data = data
+            self.track_br(data)
             self.update_view()
             self.load_stats()
             if force:
@@ -492,6 +494,19 @@ class Window(Adw.ApplicationWindow):
                                  lambda text: GLib.idle_add(lambda: self.loading.set_description(text) and False))
 
         run_async(work, done, failed)
+
+    def track_br(self, data):
+        """Compare les BR à ceux de la version précédemment vue ; signale les changements par un message."""
+        state = self.ctx.state
+        before = state["br_watch"]
+        record = brchanges.sync(before, data)
+        if record is before:
+            return
+        state["br_watch"] = record
+        count = brchanges.pending(record, self.ctx.mode)
+        if before.get("version") and count:
+            self.toast(tr("{n} BR changes since version {since}: see the BR changes tab",
+                          n=count, since=record["since"]))
 
     def load_stats(self):
         if not self.ctx.data:

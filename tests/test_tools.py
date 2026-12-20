@@ -176,6 +176,101 @@ class RosterTest(unittest.TestCase):
         self.assertEqual({v.id for v in lineup}, {"m1", "m2", "td", "hv", "aa"})
         self.assertEqual(roster.suggest(self.data(), set(), "germany", "ground", 1, 5.7, 8), [])
 
+    def test_roll_is_valid_and_reproducible(self):
+        import random
+        from wt_myhangar.core import roster
+        data = self.data()
+        owned = {"m1", "m2", "td", "hv", "aa", "low", "fighter", "prem"}
+        for seed in range(20):
+            lineup = roster.roll(data, owned, "germany", "ground", 1, 5.7, 4, rng=random.Random(seed))
+            self.assertLessEqual(roster.spread(lineup, 1), 1.0)
+            self.assertEqual(len({v.id for v in lineup}), len(lineup))
+            self.assertTrue({v.id for v in lineup} <= {"m1", "m2", "td", "hv", "aa", "prem"})
+        again = [v.id for v in roster.roll(data, owned, "germany", "ground", 1, 5.7, 4, rng=random.Random(3))]
+        self.assertEqual(again, [v.id for v in roster.roll(data, owned, "germany", "ground", 1, 5.7, 4,
+                                                           rng=random.Random(3))])
+
+    def test_roll_filters_and_one(self):
+        import random
+        from wt_myhangar.core import roster
+        data, owned = self.data(), {"m1", "m2", "td", "hv", "aa"}
+        only = roster.roll(data, owned, "germany", "ground", 1, 5.7, 8, cls="tank", rng=random.Random(1))
+        self.assertEqual({v.id for v in only}, {"m1", "m2"})
+        one = roster.roll_one(data, owned, "germany", "ground", 1, 5.7, rng=random.Random(2))
+        self.assertEqual(len(one), 1)
+        self.assertEqual(roster.roll_one(data, set(), "germany", "ground", 1, 5.7), [])
+        self.assertEqual(roster.roll(data, owned, "germany", "ground", 1, 5.7, 8, cls="SPAA", rng=random.Random(1))[0].id, "aa")
+        self.assertEqual(roster.classes(data, "ground")[0], "tank")
+
+    def test_sources_limit_the_kinds(self):
+        from wt_myhangar.core import roster
+        data = self.data()
+        owned = {"m1", "m2", "td", "hv", "aa", "prem"}
+        everything = {v.id for v in roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8)}
+        self.assertIn("prem", everything)
+        tree_only = {v.id for v in roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8, sources=("tree",))}
+        self.assertEqual(tree_only, everything - {"prem"})
+        only_premium = roster.suggest(data, owned, "germany", "ground", 1, 5.7, 8, sources=("premium",))
+        self.assertEqual([v.id for v in only_premium], ["prem"])
+        self.assertEqual(roster.roll(data, owned, "germany", "ground", 1, 5.7, 8, sources=()), [])
+
+    def test_unused_vehicles(self):
+        from wt_myhangar.core import roster
+        data = self.data()
+        owned = {"m1", "m2", "td", "fighter", "ghost"}
+        lineups = [{"vehicles": ["m1"]}]
+        found = roster.unused(data, owned, lineups, {"m2"}, 1)
+        self.assertEqual([(v.id, never) for v, never in found], [("fighter", True), ("td", True), ("m2", False)])
+        ground = roster.unused(data, owned, lineups, set(), 1, "germany", "ground")
+        self.assertEqual({v.id for v, _ in ground}, {"m2", "td"})
+        self.assertEqual(roster.unused(data, owned, [{"vehicles": ["m1", "m2", "td", "fighter"]}], set(), 1), [])
+
+
+class BrChangesTest(unittest.TestCase):
+    @staticmethod
+    def game(version, brs):
+        from wt_myhangar.gamedata import GameData, Vehicle
+        return GameData(version, [Vehicle(i, i, "germany", "army", 3, [br, br + 0.3, br], "tree", "tank", 1, 1, 0, "",
+                                          0, 0, 1.0, [1] * 3, [0] * 3) for i, br in brs.items()], {}, {})
+
+    def test_first_run_only_takes_a_snapshot(self):
+        from wt_myhangar.core import brchanges
+        record = brchanges.sync({}, self.game("1", {"a": 5.0}))
+        self.assertEqual((record["version"], record["changes"], record["since"]), ("1", {}, ""))
+        self.assertIs(brchanges.sync(record, self.game("1", {"a": 6.0})), record)      # même version : rien
+
+    def test_changes_accumulate_until_seen(self):
+        from wt_myhangar.core import brchanges
+        record = brchanges.sync({}, self.game("1", {"a": 5.0, "b": 5.3, "c": 4.0}))
+        record = brchanges.sync(record, self.game("2", {"a": 5.7, "b": 5.3, "c": 4.0, "new": 3.0}))
+        self.assertEqual(list(record["changes"]), ["a"])
+        self.assertEqual(record["since"], "1")
+        record = brchanges.mark(record, ["a"])
+        record = brchanges.sync(record, self.game("3", {"a": 5.7, "b": 4.7, "c": 4.0}))
+        self.assertEqual(set(record["changes"]), {"a", "b"})
+        self.assertEqual(record["seen"], ["a"])                                      # « a » reste vu
+        self.assertEqual(brchanges.pending(record, 1), 1)
+        record = brchanges.sync(record, self.game("4", {"a": 5.0, "b": 4.7, "c": 4.0}))
+        self.assertEqual(record["seen"], [])                                         # « a » a encore changé (retour à 5.0)
+        self.assertNotIn("a", record["changes"])                                     # retour au BR d'origine : plus de changement
+        self.assertEqual(brchanges.mark(record, ["b"], False)["seen"], [])
+
+    def test_modes_and_ordering(self):
+        from wt_myhangar.core import brchanges
+        record = {"changes": {"x": {"old": [5.0, 5.0, 5.0], "new": [5.0, 6.0, 5.0]},
+                              "y": {"old": [4.0, 4.0, 4.0], "new": [4.3, 4.3, 4.3]}}}
+        self.assertEqual(brchanges.affected(record, 0), [("y", 4.0, 4.3)])
+        self.assertEqual([u for u, _o, _n in brchanges.affected(record, 1)], ["x", "y"])
+
+    def test_lineups_over_the_limit(self):
+        from wt_myhangar.core import brchanges
+        data = self.game("2", {"a": 6.7, "b": 5.3, "c": 5.0, "d": 4.0})
+        record = {"changes": {"a": {"old": [5.7, 6.0, 5.7], "new": [6.7, 7.0, 6.7]}}}
+        lineups = [{"name": "ok", "mode": 1, "vehicles": ["b", "c"]},
+                   {"name": "broken", "mode": 1, "vehicles": ["a", "b", "d"]}]
+        flagged = brchanges.lineups_to_check(data, record, lineups)
+        self.assertEqual([(l["name"], gap, over) for l, gap, _m, over in flagged], [("broken", 2.7, True)])
+
 
 if __name__ == "__main__":
     unittest.main()
