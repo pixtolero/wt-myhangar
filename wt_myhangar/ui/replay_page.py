@@ -1,7 +1,7 @@
 """Base des onglets alimentés par les replays : dossier, analyse et choix du compte."""
 from .. import replays
 from ..gamedata import MODES
-from ..i18n import tr
+from ..i18n import N_, tr
 from .gi_setup import Adw, Gtk
 from .widgets import Combo, Page, run_async, select_folder
 
@@ -15,6 +15,11 @@ class ReplayPage(Page):
         choose.connect("clicked", lambda _b: select_folder(self, self.folder, self.folder_chosen))
         self.scan_button = Gtk.Button(label=tr("Scan"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
         self.scan_button.connect("clicked", lambda _b: self.scan())
+        self.details_button = Gtk.Button(icon_name="help-about-symbolic", valign=Gtk.Align.CENTER,
+                                         css_classes=["flat"], tooltip_text=tr("Why were some files skipped?"),
+                                         visible=False)
+        self.details_button.connect("clicked", lambda _b: self.show_report())
+        self.folder_row.add_suffix(self.details_button)
         self.folder_row.add_suffix(choose)
         self.folder_row.add_suffix(self.scan_button)
         self.account = Combo(tr("Account"), on_change=lambda _k: self.draw())
@@ -71,8 +76,43 @@ class ReplayPage(Page):
         self.account.set_visible(len(ordered) > 1)
         return accounts[self.account.key]["battles"] if self.account.key in accounts else []
 
+    def report(self):
+        """Bilan de la dernière analyse du dossier affiché, ou None."""
+        if not self.ctx.replays or self.ctx.replays[0] != self.folder:
+            return None
+        found = self.ctx.replays[1]
+        return found if "skipped" in found else None
+
+    def report_text(self, found) -> str:
+        skipped = found["skipped"]
+        parts = [tr("{files} files: {read} read", files=found["files"], read=found["read"])]
+        for reason, text in (("unfinished", N_("{n} without results")), ("test", N_("{n} test drives")),
+                             ("invalid", N_("{n} not valid replays")), ("unreadable", N_("{n} unreadable"))):
+            if skipped.get(reason):
+                parts.append(tr(text, n=skipped[reason]))
+        return " · ".join(parts)
+
+    def show_report(self):
+        found = self.report()
+        if not found:
+            return
+        lines = [tr("Files without results are battles left before the end, or replays the game is still writing: "
+                    "they are read again as soon as they change."),
+                 tr("Test drives do not prove that you own the vehicle, so they are ignored."),
+                 tr("A replay is unreadable when its results block cannot be decoded.")]
+        if found["problems"]:
+            lines.append(tr("Unreadable files:") + "\n" + "\n".join(found["problems"]))
+        dialog = Adw.AlertDialog(heading=tr("Replay scan"), body=self.report_text(found))
+        dialog.set_extra_child(Gtk.Label(label="\n\n".join(lines), wrap=True, xalign=0, max_width_chars=60))
+        dialog.add_response("close", tr("Close"))
+        dialog.present(self.get_root())
+
     def draw_folder(self):
-        self.folder_row.set_subtitle(self.folder or tr("Not found: select the game's “Replays” folder"))
+        found = self.report()
+        folder = self.folder or tr("Not found: select the game's “Replays” folder")
+        self.folder_row.set_subtitle(folder + ("\n" + self.report_text(found) if found else ""))
+        problems = found and sum(n for k, n in found["skipped"].items() if k != "test")
+        self.details_button.set_visible(bool(problems))
         self.scan_button.set_sensitive(bool(self.folder) and not self.scanning)
 
     def show_empty(self, battles) -> bool:

@@ -76,9 +76,19 @@ class ReplayTest(unittest.TestCase):
         self.write("essai.wrpl", replay(7, ["germ_essai"], b"test\0"))
         self.write("abime.wrpl", replay(7, ["germ_c"])[:-40])
         self.write("autre.wrpl", b"pas un replay")
+        unfinished = bytearray(replay(7, ["germ_d"]))
+        struct.pack_into("<I", unfinished, replays.RESULTS_OFFSET, 0)             # replay sans résultats
+        self.write("inacheve.wrpl", bytes(unfinished))
         for _ in range(2):          # la seconde passe lit le cache
             found = replays.scan(self.folder.name)
-            self.assertEqual((found["files"], found["read"]), (6, 3))
+            self.assertEqual((found["files"], found["read"]), (7, 3))
+            # Le bilan est identique avec ou sans cache, et chaque fichier écarté a un motif.
+            self.assertEqual(found["skipped"]["unfinished"], 1)
+            self.assertEqual(found["skipped"]["test"], 1)
+            self.assertEqual(found["skipped"]["invalid"], 1)
+            self.assertEqual(sum(found["skipped"].values()) + found["read"], found["files"])
+            self.assertEqual(found["skipped"]["unreadable"], 1)
+            self.assertEqual(found["problems"], ["abime.wrpl"])
             account = found["accounts"]["7"]
             self.assertEqual((account["name"], account["replays"]), ("p7", 3))
             self.assertEqual(account["vehicles"], {"germ_a": 3, "germ_b": 1})

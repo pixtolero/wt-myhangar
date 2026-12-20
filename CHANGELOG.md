@@ -16,8 +16,11 @@ All notable changes to My Hangar are listed here. The format follows
   average, the share of battles with nobody above, results by number of players above, and the number on
   each recent battle.
 
+- Replay scan report: under the replay folder, how many files were read and how many were set aside and why
+  (no results, test drives, not valid, unreadable), with a details dialog that names the unreadable files.
+
 ### Changed
-- The replay cache is rebuilt once to read the players' ranks.
+- The replay cache is rebuilt once to read the players' ranks and to record why a file was set aside.
 
 ## [0.10.1] - 2026-12-20
 

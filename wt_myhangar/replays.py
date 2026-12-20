@@ -207,17 +207,24 @@ def _battle(header, results, author, players, me):
     }
 
 
-def read_replay(path: Path):
-    """Identité, véhicules et résultat de l'auteur du replay, ou None."""
+SKIPS = ("unfinished", "test", "invalid", "unreadable")     # motifs pour lesquels un fichier n'est pas retenu
+
+
+def inspect(path: Path):
+    """(entrée, motif) : l'entrée de `read_replay`, ou None et la raison pour laquelle le fichier est écarté.
+
+    Motifs : « invalid » (pas un replay), « test » (essai d'un véhicule), « unfinished » (aucun résultat : partie
+    quittée avant la fin, ou replay encore en cours d'écriture), « unreadable » (résultats introuvables).
+    """
     with open(path, "rb") as handle:
         header = handle.read(HEADER)
         if len(header) < HEADER or struct.unpack_from("<I", header)[0] != MAGIC:
-            return None
+            return None, "invalid"
         if header[BATTLE_CLASS:BATTLE_CLASS + 5] == b"test\0":
-            return None             # un essai ne prouve pas qu'on possède le véhicule
+            return None, "test"         # un essai ne prouve pas qu'on possède le véhicule
         offset = struct.unpack_from("<I", header, RESULTS_OFFSET)[0]
         if offset < HEADER:
-            return None             # partie sans résultats (quittée avant la fin)
+            return None, "unfinished"   # partie sans résultats (quittée avant la fin)
         handle.seek(offset)
         results = parse_blk(handle.read(MAX_RESULTS))
     author = str(results.get("authorUserId", ""))
@@ -228,8 +235,13 @@ def read_replay(path: Path):
             battle = _battle(header, results, author, players, player)
             if battle:
                 battle["vehicles"] = vehicles
-            return {"uid": author, "name": player.get("name", "?"), "vehicles": vehicles, "battle": battle}
-    return None
+            return {"uid": author, "name": player.get("name", "?"), "vehicles": vehicles, "battle": battle}, ""
+    return None, "unreadable"
+
+
+def read_replay(path: Path):
+    """Identité, véhicules et résultat de l'auteur du replay, ou None."""
+    return inspect(path)[0]
 
 
 def fingerprint(folder) -> tuple:
@@ -245,25 +257,37 @@ def fingerprint(folder) -> tuple:
 
 
 def scan(folder, progress=lambda done, total: None) -> dict:
-    """Parcourt le dossier. Les fichiers déjà lus sont repris du cache."""
+    """Parcourt le dossier. Les fichiers déjà lus sont repris du cache.
+
+    Renvoie aussi le bilan : `skipped` (nombre de fichiers écartés par motif, voir SKIPS) et `problems`
+    (noms des fichiers illisibles, 20 au plus).
+    """
     files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-8.json"
+    cache_path = CACHE_DIR / "replays-9.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         cache = {}
-    accounts, read = {}, 0
+    accounts, read, skipped, problems = {}, 0, {reason: 0 for reason in SKIPS}, []
     for index, path in enumerate(files, 1):
         progress(index, len(files))
         try:
             info = path.stat()
             key = f"{path}|{info.st_size}|{info.st_mtime_ns}"
             if key not in cache:
-                cache[key] = read_replay(path)
+                entry, reason = inspect(path)
+                cache[key] = entry or {"skip": reason}
         except (OSError, ValueError, IndexError, KeyError, TypeError, AttributeError, struct.error):
+            skipped["unreadable"] += 1          # non mis en cache : on réessaie au prochain passage
+            if len(problems) < 20:
+                problems.append(path.name)
             continue
         entry = cache[key]
-        if not entry:
+        if "uid" not in entry:
+            reason = entry.get("skip", "unreadable")
+            skipped[reason] = skipped.get(reason, 0) + 1
+            if reason == "unreadable" and len(problems) < 20:
+                problems.append(path.name)
             continue
         account = accounts.setdefault(entry["uid"], {"name": entry["name"], "replays": 0, "vehicles": {},
                                                      "battles": {}})
@@ -277,4 +301,4 @@ def scan(folder, progress=lambda done, total: None) -> dict:
     for account in accounts.values():
         account["battles"] = sorted(account["battles"].values(), key=lambda b: -b["time"])
     net.atomic_write(cache_path, json.dumps(cache).encode())
-    return {"files": len(files), "read": read, "accounts": accounts}
+    return {"files": len(files), "read": read, "skipped": skipped, "problems": problems, "accounts": accounts}
