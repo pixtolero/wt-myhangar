@@ -188,6 +188,7 @@ def load_catalogue(bundled, personal=None, kind: str = "sound") -> list:
                     "id": entry["id"], "name": entry["name"], "author": str(entry.get("author", "")),
                     "url": str(entry.get("url", "")), "description": str(entry.get("description", "")),
                     "note": str(entry.get("note", "")),
+                    "warning": str(entry.get("warning", "")),
                     "config": {k: v for k, v in config.items() if isinstance(k, str) and isinstance(v, (bool, int, float, str))}
                               if isinstance(config, dict) else {}}
     return list(found.values())

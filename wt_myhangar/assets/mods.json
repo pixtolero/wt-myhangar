@@ -6,8 +6,9 @@
       "author": "Général_OPEX",
       "url": "https://live.warthunder.com/post/1118327/en/",
       "description": "Aircraft sound overhaul (2.1.1) with its own RWR / MAW / LWS warning sounds; works in event game modes.",
-      "note": "Not compatible with RCSM (same file names) or IASM.",
-      "config": {}
+      "note": "",
+      "config": {},
+      "warning": "Conflicts with RCSM (same file names) and IASM: install only one of them."
     },
     {
       "id": "rcsm",
@@ -15,8 +16,9 @@
       "author": "FireXsoldier",
       "url": "https://live.warthunder.com/post/1089792/en/",
       "description": "New and reworked engine sounds for aircraft and tanks.",
-      "note": "Not compatible with OPEX (same file names). Compatible with IASM and the Heavy Cavalry mod.",
-      "config": {}
+      "note": "Compatible with IASM and the Heavy Cavalry mod.",
+      "config": {},
+      "warning": "Conflicts with OPEX (same file names): install only one of them."
     },
     {
       "id": "phmm",
@@ -36,7 +38,8 @@
       "url": "https://github.com/Addysaurus/lang_modding",
       "description": "Corrects vehicle, weapon, engine, nation and menu names to be more historically accurate. English only.",
       "note": "Copy its files into the lang folder the game creates. After a game update, delete the lang folder, start the game once, then copy the files again.",
-      "config": {}
+      "config": {},
+      "warning": "Conflicts with THCD (same files): install only one of them."
     },
     {
       "id": "thcd",
@@ -44,8 +47,9 @@
       "author": "ZLEA1138",
       "url": "https://github.com/ZLEA1138/THCD",
       "description": "Localization (lang) mod: see its page for what it changes and how to install it.",
-      "note": "Do not combine it with another lang mod unless its page says so.",
-      "config": {}
+      "note": "",
+      "config": {},
+      "warning": "Conflicts with War Tinder's Historical Localization Mod (same files): install only one of them."
     }
   ],
   "sights": [

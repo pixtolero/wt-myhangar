@@ -100,6 +100,8 @@ class ModsPage(Page):
                                             self.kind)
         for mod in catalogue:
             parts = [f"{tr('by')} {mod['author']}" if mod["author"] else "", mod["description"], mod["note"]]
+            if mod["warning"]:
+                parts.append(f"{tr('Warning')}: {mod['warning']}")
             buttons = []
             if mod["url"]:
                 page = Gtk.Button(label=tr("Open page"), css_classes=["flat"])
@@ -112,7 +114,10 @@ class ModsPage(Page):
                                    sensitive=bool(todo) and can_write, css_classes=["suggested-action"])
                 apply.connect("clicked", lambda _b, w=wanted: self.write(w, tr("Settings applied. Restart the game.")))
                 buttons.append(apply)
-            rows.append(action_row(mod["name"], "\n".join(p for p in parts if p), buttons))
+            row = action_row(mod["name"], "\n".join(p for p in parts if p), buttons)
+            if mod["warning"]:
+                row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
+            rows.append(row)
         self.mods.fill(rows, tr("No mod listed."))
 
 
