@@ -5,6 +5,12 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Changed
+- The monochrome (symbolic) icon used by the tray is redrawn: a thinner hangar arch and a larger aircraft, so it
+  stays readable at 16 to 24 px.
+
 ## [0.10.3] - 2026-12-20
 
 ### Added
