@@ -307,6 +307,75 @@ class BrChangesTest(unittest.TestCase):
         self.assertEqual([(l["name"], gap, over) for l, gap, _m, over in flagged], [("broken", 2.7, True)])
 
 
+class GameModsTest(unittest.TestCase):
+    CONFIG = 'version:i=1\nsound{\n  speakerMode:t="auto"\n  fmod_sound_enable:b=yes\n}\ngraphics{\n  x:i=3\n}\n'
+
+    def test_read_and_set_only_touch_the_sound_block(self):
+        from wt_myhangar.core import gamemods
+        self.assertIsNone(gamemods.enabled(self.CONFIG))
+        added = gamemods.set_value(self.CONFIG, "sound", "enable_mod", True)
+        self.assertTrue(gamemods.enabled(added))
+        self.assertEqual(added.replace("  enable_mod:b=yes\n", ""), self.CONFIG)         # rien d'autre n'a bougé
+        flipped = gamemods.set_value(added, "sound", "enable_mod", False)
+        self.assertIs(gamemods.enabled(flipped), False)
+        self.assertEqual(flipped.count("enable_mod"), 1)
+        self.assertEqual(gamemods.read_value(self.CONFIG, "sound", "speakerMode"), "auto")
+        self.assertIsNone(gamemods.read_value(self.CONFIG, "sound", "x"))               # « x » est dans graphics
+
+    def test_missing_block_nesting_and_line_endings(self):
+        from wt_myhangar.core import gamemods
+        self.assertEqual(gamemods.set_value("a:i=1\n", "sound", "enable_mod", True),
+                         "a:i=1\nsound{\n  enable_mod:b=yes\n}\n")
+        nested = 'sound{\n  inner{\n    q:t="}{"\n  }\n  enable_mod:b=no\n}\n'
+        self.assertIs(gamemods.enabled(nested), False)
+        self.assertTrue(gamemods.enabled(gamemods.set_value(nested, "sound", "enable_mod", True)))
+        crlf = gamemods.set_value(self.CONFIG.replace("\n", "\r\n"), "sound", "useLoopsForGunSound", True)
+        self.assertNotIn("\n\n", crlf.replace("\r\n", ""))
+        self.assertTrue(all(line.endswith("\r") for line in crlf.split("\n")[:-1]))
+        self.assertEqual(gamemods.set_value("", "sound", "n", 3), "sound{\n  n:i=3\n}\n")
+        self.assertEqual(gamemods.missing(added := gamemods.set_value(self.CONFIG, "sound", "enable_mod", True),
+                                          {"enable_mod": True, "useLoops": True}), {"useLoops": True})
+        self.assertEqual(gamemods.missing(added, {"speakerMode": "auto"}), {})
+
+    def test_apply_keeps_a_backup_and_refuses_while_the_game_runs(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from wt_myhangar.core import gamemods
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.blk"
+            path.write_text(self.CONFIG, encoding="utf-8")
+            self.assertEqual(gamemods.find_game(folder), folder)
+            self.assertTrue(gamemods.writable(folder))
+            self.assertIsNone(gamemods.mod_files(folder))
+            with mock.patch.object(gamemods, "game_running", return_value=True):
+                with self.assertRaises(RuntimeError):
+                    gamemods.apply(folder, {"enable_mod": True})
+            self.assertEqual(path.read_text(encoding="utf-8"), self.CONFIG)
+            with mock.patch.object(gamemods, "game_running", return_value=False):
+                gamemods.apply(folder, {"enable_mod": True})
+            self.assertTrue(gamemods.enabled(path.read_text(encoding="utf-8")))
+            self.assertEqual((Path(folder) / gamemods.BACKUP).read_text(encoding="utf-8"), self.CONFIG)
+            (Path(folder) / "sound" / "mod").mkdir(parents=True)
+            (Path(folder) / "sound" / "mod" / "a.bank").write_text("x")
+            self.assertEqual(gamemods.mod_files(folder), 1)
+
+    def test_catalogue_merges_and_ignores_bad_entries(self):
+        import json
+        from wt_myhangar.config import ASSETS_DIR
+        from wt_myhangar.core import gamemods
+        bundled = json.loads((ASSETS_DIR / "mods.json").read_text(encoding="utf-8"))
+        mods = gamemods.load_catalogue(bundled)
+        self.assertEqual([m["id"] for m in mods], ["opex", "rcsm", "phmm"])
+        self.assertTrue(all(m["url"].startswith("https://live.warthunder.com/") for m in mods))
+        mine = {"sound": [{"id": "rcsm", "name": "Mine", "config": {"useLoopsForGunSound": True, "bad": [1]}},
+                          {"name": "no id"}, "junk"]}
+        merged = {m["id"]: m for m in gamemods.load_catalogue(bundled, mine)}
+        self.assertEqual(merged["rcsm"]["name"], "Mine")
+        self.assertEqual(merged["rcsm"]["config"], {"useLoopsForGunSound": True})
+        self.assertEqual(gamemods.load_catalogue(None, "x"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

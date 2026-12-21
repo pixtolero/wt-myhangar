@@ -54,9 +54,9 @@ def _trim(pixbuf):
     return pixbuf.new_subpixbuf(left, rows[0], right - left, rows[-1] + 1 - rows[0])
 
 
-def select_folder(widget, initial: str, chosen) -> None:
+def select_folder(widget, initial: str, chosen, title: str = "") -> None:
     """Dialogue de choix d'un dossier ; `chosen(chemin)` n'est pas appelée s'il est fermé."""
-    dialog = Gtk.FileDialog(title=tr("War Thunder replay folder"))
+    dialog = Gtk.FileDialog(title=title or tr("War Thunder replay folder"))
     if initial:
         dialog.set_initial_folder(Gio.File.new_for_path(initial))
 

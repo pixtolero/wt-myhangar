@@ -1,0 +1,31 @@
+{
+  "sound": [
+    {
+      "id": "opex",
+      "name": "OPEX Overhaul",
+      "author": "Général_OPEX",
+      "url": "https://live.warthunder.com/post/1118327/en/",
+      "description": "Aircraft sound overhaul (2.1.1) with its own RWR / MAW / LWS warning sounds; works in event game modes.",
+      "note": "Not compatible with IASM or RCSM.",
+      "config": {}
+    },
+    {
+      "id": "rcsm",
+      "name": "Realistic Combat Sound Mod (RCSM)",
+      "author": "FireXsoldier",
+      "url": "https://live.warthunder.com/post/1089792/en/",
+      "description": "New and reworked engine sounds for aircraft and tanks.",
+      "note": "Compatible with IASM and the Heavy Cavalry mod.",
+      "config": {}
+    },
+    {
+      "id": "phmm",
+      "name": "Pixtolero Musics Mod (PHMM)",
+      "author": "Pixtolero",
+      "url": "https://live.warthunder.com/post/1188981/en/",
+      "description": "Hangar music only: 10 tracks per nation (7 for some subtrees), with victory and defeat music and seasonal hangars.",
+      "note": "",
+      "config": {}
+    }
+  ]
+}

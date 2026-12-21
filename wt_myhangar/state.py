@@ -33,6 +33,7 @@ DEFAULTS = {
     "history_filters": {},   # derniers filtres et tri de Battle History
     "lineup_names": {},      # noms donnés aux alignements des replays : {clé: nom}
     "changes_filters": {},   # derniers filtres de l'onglet Changements de BR
+    "game_dir": "",          # dossier du jeu choisi à la main ("" = détection automatique)
     "br_watch": {},          # instantané des BR et changements vus d'une version à l'autre
     "lineups": [],           # lineups enregistrés
     "lfg": {},               # derniers choix de l'annonce « recherche d'escouade »

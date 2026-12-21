@@ -7,6 +7,13 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- New "Mods" category with a Sound Mods tab: finds the game folder (Steam, Steam Flatpak or your own choice),
+  reads `config.blk` and switches `enable_mod` in its `sound` block on or off, keeping a copy of the file next to
+  it and refusing to write while the game is running. It also reports the `sound/mod` folder and lists
+  recommended mods (OPEX Overhaul, RCSM, PHMM) from `mods.json`; add or replace entries with your own
+  `mods.json` in the data folder, including extra `config` keys a mod needs.
+
 ### Changed
 - The monochrome (symbolic) icon used by the tray is redrawn: a thinner hangar arch and a larger aircraft, so it
   stays readable at 16 to 24 px.
