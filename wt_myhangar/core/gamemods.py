@@ -132,16 +132,16 @@ def writable(folder: str) -> bool:
     return path.is_file() and os.access(path, os.W_OK) and os.access(path.parent, os.W_OK)
 
 
-def mod_files(folder: str) -> int | None:
-    """Nombre de fichiers dans sound/mod ; None si le dossier n'existe pas."""
-    path = Path(folder).joinpath(*MOD_FOLDER)
+def mod_files(folder: str, where=MOD_FOLDER) -> int | None:
+    """Nombre de fichiers dans un dossier du jeu (sound/mod par défaut) ; None s'il n'existe pas."""
+    path = Path(folder).joinpath(*where)
     if not path.is_dir():
         return None
     return sum(1 for item in path.rglob("*") if item.is_file())
 
 
-def apply(folder: str, settings: dict) -> None:
-    """Écrit `settings` ({clé: valeur}) dans le bloc `sound` de config.blk, après une copie de sauvegarde.
+def apply(folder: str, settings: dict, block: str = SOUND) -> None:
+    """Écrit `settings` ({clé: valeur}) dans un bloc de config.blk (`sound` par défaut), après une copie de sauvegarde.
 
     OSError si le fichier n'est pas modifiable ; RuntimeError si le jeu tourne."""
     if game_running():
@@ -150,7 +150,7 @@ def apply(folder: str, settings: dict) -> None:
     text = path.read_text(encoding="utf-8")
     result = text
     for key, value in settings.items():
-        result = set_value(result, SOUND, key, value)
+        result = set_value(result, block, key, value)
     if result == text:
         return
     shutil.copy2(path, path.with_name(BACKUP))
@@ -165,11 +165,11 @@ def apply(folder: str, settings: dict) -> None:
         raise
 
 
-def missing(text: str, settings: dict) -> dict:
-    """Réglages de `settings` qui ne sont pas (déjà) écrits avec cette valeur dans le bloc `sound`."""
+def missing(text: str, settings: dict, block: str = SOUND) -> dict:
+    """Réglages de `settings` qui ne sont pas (déjà) écrits avec cette valeur dans le bloc."""
     todo = {}
     for key, value in settings.items():
-        current = read_value(text, SOUND, key)
+        current = read_value(text, block, key)
         same = (current is not None and
                 ((current.lower() in _YES) == value if isinstance(value, bool) else current.lower() == str(value).lower()))
         if not same:
@@ -177,11 +177,11 @@ def missing(text: str, settings: dict) -> dict:
     return todo
 
 
-def load_catalogue(bundled, personal=None) -> list:
+def load_catalogue(bundled, personal=None, kind: str = "sound") -> list:
     """Mods de la liste fournie avec l'application, complétés ou remplacés (par `id`) par le fichier de l'utilisateur."""
     found = {}
     for source in (bundled, personal):
-        for entry in (source or {}).get("sound", []) if isinstance(source, dict) else []:
+        for entry in (source or {}).get(kind, []) if isinstance(source, dict) else []:
             if isinstance(entry, dict) and isinstance(entry.get("id"), str) and isinstance(entry.get("name"), str):
                 config = entry.get("config")
                 found[entry["id"]] = {

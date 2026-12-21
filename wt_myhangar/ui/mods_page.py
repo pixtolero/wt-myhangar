@@ -14,31 +14,30 @@ def read_json(path):
         return None
 
 
-class SoundModsPage(Page):
-    title = N_("Sound Mods")
-    icon = "audio-speakers-symbolic"
+class ModsPage(Page):
+    """Onglet de mods : réglage de config.blk (si le type de mod en a un), état du dossier, liste conseillée."""
+    kind = ""                       # clé du catalogue : "sound", "lang" ou "sights"
+    block, key = "", ""             # réglage de config.blk ; vides : aucun réglage à faire
+    folder_parts = ()               # dossier du jeu où l'on place les fichiers du mod
     needs_game_data = False
+    switch_label = intro = mods_intro = ""
+    msg_on = msg_off = msg_unset = msg_no_folder = msg_folder = toast_on = toast_off = ""
 
     def __init__(self, ctx):
         super().__init__(ctx)
-        self.busy = False
+        self.busy, self.folder = False, ""
         self.folder_row = Adw.ActionRow(use_markup=False, title=tr("Game folder"))
         choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
         choose.connect("clicked", lambda _b: select_folder(
             self, self.folder, self.folder_chosen, tr("War Thunder game folder")))
         self.folder_row.add_suffix(choose)
-        self.enable = switch(tr("Enable sound mods"), False, self.toggled)
+        self.enable = switch(tr(self.switch_label), False, self.toggled) if self.key else None
         self.status = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
-        self.add(tr("Game"), self.folder_row, self.enable,
-                 description=tr("Sets enable_mod in the sound block of the game's config.blk. Close the game first: "
-                                "it rewrites that file when it closes. A copy of the file is kept next to it "
-                                "before each change."))
+        self.add(tr("Game"), self.folder_row, *([self.enable] if self.enable else []), description=tr(self.intro))
         self.mods = Rows()
-        self.add(tr("Status"), self.status)
-        self.add(tr("Recommended mods"), self.mods,
-                 description=tr("Download a mod from its page and extract it into the sound/mod folder of the game. "
-                                "Check that you trust the source: mods are not supported by Gaijin."))
-        self.folder = ""
+        if self.key:
+            self.add(tr("Status"), self.status)
+        self.add(tr("Recommended mods"), self.mods, description=tr(self.mods_intro))
 
     def folder_chosen(self, path):
         self.ctx.state["game_dir"] = path
@@ -56,38 +55,34 @@ class SoundModsPage(Page):
                                                        "contains config.blk"))
         text = self.text() if self.folder else ""
         can_write = bool(self.folder) and gamemods.writable(self.folder)
-        self.busy = True
-        self.enable.set_active(bool(gamemods.enabled(text)))
-        self.busy = False
-        self.enable.set_sensitive(can_write)
-        lines = []
-        if not self.folder:
-            lines.append(tr("The game folder is needed to read and change the setting."))
-        elif not can_write:
-            lines.append(tr("config.blk cannot be changed from here. With the Flatpak, give the app write access "
-                            "to the game folder: flatpak override --user --filesystem={folder} "
-                            "io.github.pixtolero.MyHangar", folder=self.folder))
-        else:
-            value = gamemods.enabled(text)
-            lines.append(tr("Sound mods are enabled in config.blk.") if value
-                         else tr("Sound mods are disabled in config.blk.") if value is False
-                         else tr("config.blk has no enable_mod setting yet: sound mods are disabled."))
-            files = gamemods.mod_files(self.folder)
-            lines.append(tr("The sound/mod folder does not exist yet: extract a mod there.") if files is None
-                         else tr("The sound/mod folder holds {n} files.", n=files))
-        self.status.set_label("\n".join(lines))
+        if self.key:
+            self.busy = True
+            self.enable.set_active(bool(gamemods.enabled(text, self.block, self.key)))
+            self.busy = False
+            self.enable.set_sensitive(can_write)
+            self.status.set_label("\n".join(self.status_lines(text, can_write)))
         self.draw_mods(text, can_write)
+
+    def status_lines(self, text, can_write) -> list:
+        if not self.folder:
+            return [tr("The game folder is needed to read and change the setting.")]
+        if not can_write:
+            return [tr("config.blk cannot be changed from here. With the Flatpak, give the app write access "
+                       "to the game folder: flatpak override --user --filesystem={folder} "
+                       "io.github.pixtolero.MyHangar", folder=self.folder)]
+        value = gamemods.enabled(text, self.block, self.key)
+        files = gamemods.mod_files(self.folder, self.folder_parts)
+        return [tr(self.msg_on) if value else tr(self.msg_off) if value is False else tr(self.msg_unset),
+                tr(self.msg_no_folder) if files is None else tr(self.msg_folder, n=files)]
 
     def toggled(self, active):
         if self.busy or not self.folder:
             return
-        self.write({gamemods.MOD_KEY: active},
-                   tr("Sound mods enabled. Restart the game.") if active
-                   else tr("Sound mods disabled. Restart the game."))
+        self.write({self.key: active}, tr(self.toast_on) if active else tr(self.toast_off))
 
     def write(self, settings, done):
         try:
-            gamemods.apply(self.folder, settings)
+            gamemods.apply(self.folder, settings, self.block)
         except RuntimeError:
             self.toast(tr("Close War Thunder first: it rewrites config.blk when it closes."))
         except (OSError, ValueError):
@@ -101,19 +96,74 @@ class SoundModsPage(Page):
 
     def draw_mods(self, text, can_write):
         rows = []
-        for mod in gamemods.load_catalogue(read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json")):
+        catalogue = gamemods.load_catalogue(read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"),
+                                            self.kind)
+        for mod in catalogue:
             parts = [f"{tr('by')} {mod['author']}" if mod["author"] else "", mod["description"], mod["note"]]
             buttons = []
             if mod["url"]:
                 page = Gtk.Button(label=tr("Open page"), css_classes=["flat"])
                 page.connect("clicked", lambda _b, u=mod["url"]: self.open(u))
                 buttons.append(page)
-            if mod["config"]:
-                todo = gamemods.missing(text, {gamemods.MOD_KEY: True, **mod["config"]})
+            if mod["config"] and self.key:
+                wanted = {self.key: True, **mod["config"]}
+                todo = gamemods.missing(text, wanted, self.block)
                 apply = Gtk.Button(label=tr("Apply its settings") if todo else tr("Settings applied"),
                                    sensitive=bool(todo) and can_write, css_classes=["suggested-action"])
-                apply.connect("clicked", lambda _b, m=mod: self.write(
-                    {gamemods.MOD_KEY: True, **m["config"]}, tr("Settings applied. Restart the game.")))
+                apply.connect("clicked", lambda _b, w=wanted: self.write(w, tr("Settings applied. Restart the game.")))
                 buttons.append(apply)
             rows.append(action_row(mod["name"], "\n".join(p for p in parts if p), buttons))
         self.mods.fill(rows, tr("No mod listed."))
+
+
+class SoundModsPage(ModsPage):
+    title = N_("Sound Mods")
+    icon = "audio-speakers-symbolic"
+    kind, block, key = "sound", gamemods.SOUND, gamemods.MOD_KEY
+    folder_parts = gamemods.MOD_FOLDER
+    switch_label = N_("Enable sound mods")
+    intro = N_("Sets enable_mod in the sound block of the game's config.blk. Close the game first: it rewrites that "
+               "file when it closes. A copy of the file is kept next to it before each change.")
+    mods_intro = N_("Download a mod from its page and extract it into the sound/mod folder of the game. "
+                    "Check that you trust the source: mods are not supported by Gaijin.")
+    msg_on = N_("Sound mods are enabled in config.blk.")
+    msg_off = N_("Sound mods are disabled in config.blk.")
+    msg_unset = N_("config.blk has no enable_mod setting yet: sound mods are disabled.")
+    msg_no_folder = N_("The sound/mod folder does not exist yet: extract a mod there.")
+    msg_folder = N_("The sound/mod folder holds {n} files.")
+    toast_on = N_("Sound mods enabled. Restart the game.")
+    toast_off = N_("Sound mods disabled. Restart the game.")
+
+
+class LocalizationPage(ModsPage):
+    title = N_("Localization")
+    icon = "preferences-desktop-locale-symbolic"
+    kind, block, key = "lang", "debug", "testLocalization"
+    folder_parts = ("lang",)
+    switch_label = N_("Enable localization mods")
+    intro = N_("Sets testLocalization in the debug block of the game's config.blk, which makes the game create and "
+               "read its lang folder. Close the game first: it rewrites that file when it closes. A copy of the file "
+               "is kept next to it before each change.")
+    mods_intro = N_("Download a mod from its page and copy its files into the lang folder of the game. "
+                    "Check that you trust the source: mods are not supported by Gaijin.")
+    msg_on = N_("Localization mods are enabled in config.blk.")
+    msg_off = N_("Localization mods are disabled in config.blk.")
+    msg_unset = N_("config.blk has no testLocalization setting yet: localization mods are disabled.")
+    msg_no_folder = N_("The lang folder does not exist yet: enable the setting and start the game once.")
+    msg_folder = N_("The lang folder holds {n} files.")
+    toast_on = N_("Localization mods enabled. Restart the game.")
+    toast_off = N_("Localization mods disabled. Restart the game.")
+
+
+class SightsPage(ModsPage):
+    title = N_("Sights")
+    icon = "find-location-symbolic"
+    kind = "sights"
+    intro = N_("Custom sights need no setting in config.blk. Install a pack as described in its page, then choose "
+               "the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.")
+    mods_intro = N_("Download a sight pack from its page and follow the installation notes inside it. "
+                    "Check that you trust the source: mods are not supported by Gaijin.")
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        self.folder_row.set_visible(False)

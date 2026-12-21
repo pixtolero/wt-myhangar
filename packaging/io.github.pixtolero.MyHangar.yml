@@ -11,10 +11,11 @@ finish-args:
   - --device=dri
   # Game data, news and thumbnails are downloaded.
   - --share=network
-  # Common War Thunder replay locations (native Steam and the Steam flatpak); other
+  # Common War Thunder game locations (native Steam and the Steam flatpak): replays are
+  # read and the Mods tabs change config.blk, so write access is needed. Other
   # folders are granted through the file chooser.
-  - --filesystem=xdg-data/Steam:ro
-  - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam:ro
+  - --filesystem=xdg-data/Steam:rw
+  - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam:rw
 
 modules:
   - name: wt-myhangar

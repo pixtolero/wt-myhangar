@@ -360,6 +360,23 @@ class GameModsTest(unittest.TestCase):
             (Path(folder) / "sound" / "mod" / "a.bank").write_text("x")
             self.assertEqual(gamemods.mod_files(folder), 1)
 
+    def test_other_blocks_such_as_debug(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from wt_myhangar.core import gamemods
+        text = 'sound{\n  a:b=yes\n}\ndebug{\n  x:i=1\n}\n'
+        added = gamemods.set_value(text, "debug", "testLocalization", True)
+        self.assertEqual(added, 'sound{\n  a:b=yes\n}\ndebug{\n  x:i=1\n  testLocalization:b=yes\n}\n')
+        self.assertIsNone(gamemods.enabled(added, "sound", "testLocalization"))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(gamemods, "game_running", return_value=False):
+            (Path(folder) / "config.blk").write_text(text, encoding="utf-8")
+            gamemods.apply(folder, {"testLocalization": True}, "debug")
+            self.assertEqual((Path(folder) / "config.blk").read_text(encoding="utf-8"), added)
+            self.assertEqual(gamemods.missing(added, {"testLocalization": True}, "debug"), {})
+            (Path(folder) / "lang").mkdir()
+            self.assertEqual(gamemods.mod_files(folder, ("lang",)), 0)
+
     def test_catalogue_merges_and_ignores_bad_entries(self):
         import json
         from wt_myhangar.config import ASSETS_DIR
@@ -368,6 +385,9 @@ class GameModsTest(unittest.TestCase):
         mods = gamemods.load_catalogue(bundled)
         self.assertEqual([m["id"] for m in mods], ["opex", "rcsm", "phmm"])
         self.assertTrue(all(m["url"].startswith("https://live.warthunder.com/") for m in mods))
+        self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="lang")], ["wthlm", "thcd"])
+        self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="sights")], ["rastmust"])
+        self.assertEqual(gamemods.load_catalogue(bundled, kind="unknown"), [])
         mine = {"sound": [{"id": "rcsm", "name": "Mine", "config": {"useLoopsForGunSound": True, "bad": [1]}},
                           {"name": "no id"}, "junk"]}
         merged = {m["id"]: m for m in gamemods.load_catalogue(bundled, mine)}

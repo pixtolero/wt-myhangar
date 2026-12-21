@@ -19,7 +19,7 @@ from .farm_page import FarmPage
 from .garage_page import GaragePage
 from .balance_page import BalancePage
 from .changes_page import ChangesPage
-from .mods_page import SoundModsPage
+from .mods_page import LocalizationPage, SightsPage, SoundModsPage
 from .replay_page import ReplayPage
 from .grind_page import GrindPage
 from .heatmap_page import HeatmapPage
@@ -38,13 +38,13 @@ SECTIONS = [(N_("Progression"), ["grind", "garage", "balance", "roster", "change
             (N_("Analysis"), ["matchmaking", "history", "statistics", "compare"]),
             (N_("Community"), ["meta", "heatmap", "predictions", "lfg"]),
             (N_("Tools"), ["farming", "bombing"]),
-            (N_("Mods"), ["sound"])]
+            (N_("Mods"), ["sound", "lang", "sights"])]
 _CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": MatchmakingPage, "roster": RosterPage,
             "statistics": CareerPage, "compare": ComparePage, "lfg": LfgPage, "planner": PlannerPage,
             "farming": FarmPage, "squadron": SquadronPage, "meta": MetaPage, "heatmap": HeatmapPage,
             "bombing": BombingPage, "predictions": PredictPage, "balance": BalancePage,
             "history": HistoryPage, "changes": ChangesPage,
-            "sound": SoundModsPage}
+            "sound": SoundModsPage, "lang": LocalizationPage, "sights": SightsPage}
 PAGES = [(key, _CLASSES[key]) for _title, keys in SECTIONS for key in keys]
 SECTION_OF = {key: title for title, keys in SECTIONS for key in keys}
 

@@ -6,7 +6,7 @@
       "author": "Général_OPEX",
       "url": "https://live.warthunder.com/post/1118327/en/",
       "description": "Aircraft sound overhaul (2.1.1) with its own RWR / MAW / LWS warning sounds; works in event game modes.",
-      "note": "Not compatible with IASM or RCSM.",
+      "note": "Not compatible with RCSM (same file names) or IASM.",
       "config": {}
     },
     {
@@ -15,16 +15,47 @@
       "author": "FireXsoldier",
       "url": "https://live.warthunder.com/post/1089792/en/",
       "description": "New and reworked engine sounds for aircraft and tanks.",
-      "note": "Compatible with IASM and the Heavy Cavalry mod.",
+      "note": "Not compatible with OPEX (same file names). Compatible with IASM and the Heavy Cavalry mod.",
       "config": {}
     },
     {
       "id": "phmm",
-      "name": "Pixtolero Musics Mod (PHMM)",
+      "name": "Pixtolero Historical Musics Mod (PHMM)",
       "author": "Pixtolero",
       "url": "https://live.warthunder.com/post/1188981/en/",
       "description": "Hangar music only: 10 tracks per nation (7 for some subtrees), with victory and defeat music and seasonal hangars.",
       "note": "",
+      "config": {}
+    }
+  ],
+  "lang": [
+    {
+      "id": "wthlm",
+      "name": "War Tinder's Historical Localization Mod",
+      "author": "War Tinder",
+      "url": "https://github.com/Addysaurus/lang_modding",
+      "description": "Corrects vehicle, weapon, engine, nation and menu names to be more historically accurate. English only.",
+      "note": "Copy its files into the lang folder the game creates. After a game update, delete the lang folder, start the game once, then copy the files again.",
+      "config": {}
+    },
+    {
+      "id": "thcd",
+      "name": "THCD",
+      "author": "ZLEA1138",
+      "url": "https://github.com/ZLEA1138/THCD",
+      "description": "Localization (lang) mod: see its page for what it changes and how to install it.",
+      "note": "Do not combine it with another lang mod unless its page says so.",
+      "config": {}
+    }
+  ],
+  "sights": [
+    {
+      "id": "rastmust",
+      "name": "Realistic and historical sights",
+      "author": "Rastmust",
+      "url": "https://live.warthunder.com/post/1111735/en/",
+      "description": "All historical, semi-historical and realistic sights in one pack (version of 28/01/2026). Not every vehicle has one. Made for realism, not to improve aiming.",
+      "note": "Installation is explained in the pack. No config.blk setting is needed: then choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.",
       "config": {}
     }
   ]
