@@ -8,7 +8,11 @@
       "description": "Aircraft sound overhaul (2.1.1) with its own RWR / MAW / LWS warning sounds; works in event game modes.",
       "note": "",
       "config": {},
-      "warning": "Conflicts with RCSM (same file names) and IASM: install only one of them."
+      "warning": "Conflicts with RCSM (same file names) and IASM: install only one of them.",
+      "tags": [
+        "overhaul",
+        "aircraft"
+      ]
     },
     {
       "id": "rcsm",
@@ -18,7 +22,11 @@
       "description": "New and reworked engine sounds for aircraft and tanks.",
       "note": "Compatible with IASM and the Heavy Cavalry mod.",
       "config": {},
-      "warning": "Conflicts with OPEX (same file names): install only one of them."
+      "warning": "Conflicts with OPEX (same file names): install only one of them.",
+      "tags": [
+        "realistic",
+        "engines"
+      ]
     },
     {
       "id": "phmm",
@@ -27,6 +35,61 @@
       "url": "https://live.warthunder.com/post/1188981/en/",
       "description": "Hangar music only: 10 tracks per nation (7 for some subtrees), with victory and defeat music and seasonal hangars.",
       "note": "",
+      "config": {},
+      "tags": [
+        "music",
+        "historical"
+      ]
+    },
+    {
+      "id": "opex-ru",
+      "name": "OPEX Russian crew voice pack",
+      "url": "https://live.warthunder.com/post/1197920/en/",
+      "description": "Realistic Russian crew voices (commander, gunner, driver, loader, HQ, arty). Crew voices only.",
+      "note": "",
+      "tags": [
+        "voice",
+        "realistic"
+      ],
+      "author": "Général_OPEX",
+      "config": {}
+    },
+    {
+      "id": "opex-us",
+      "name": "OPEX US crew voice pack (V4 beta)",
+      "url": "https://live.warthunder.com/post/1153954/en/",
+      "description": "Realistic US crew voices, made with community members and supervised by real US Abrams crew members.",
+      "note": "Announced as fully compatible with OPEX and vanilla sounds.",
+      "tags": [
+        "voice",
+        "realistic"
+      ],
+      "author": "Général_OPEX",
+      "config": {}
+    },
+    {
+      "id": "opex-fr",
+      "name": "OPEX French crew voice pack (V6)",
+      "url": "https://live.warthunder.com/post/1139037/en/",
+      "description": "French crew voices (commander, gunner, loader, arty, driver).",
+      "note": "Announced as compatible with vanilla sounds and optional for OPEX.",
+      "tags": [
+        "voice"
+      ],
+      "author": "Général_OPEX",
+      "config": {}
+    },
+    {
+      "id": "opex-de",
+      "name": "OPEX German crew voice pack (V2)",
+      "url": "https://live.warthunder.com/post/1165427/en/",
+      "description": "German crew voices (chief, commander, driver, loader, gunner, arty). Crew voices only; tagged realistic and modern war by its author.",
+      "note": "",
+      "tags": [
+        "voice",
+        "realistic"
+      ],
+      "author": "Général_OPEX",
       "config": {}
     }
   ],
@@ -39,7 +102,10 @@
       "description": "Corrects vehicle, weapon, engine, nation and menu names to be more historically accurate. English only.",
       "note": "Copy its files into the lang folder the game creates. After a game update, delete the lang folder, start the game once, then copy the files again.",
       "config": {},
-      "warning": "Conflicts with THCD (same files): install only one of them."
+      "warning": "Conflicts with THCD (same files): install only one of them.",
+      "tags": [
+        "historical"
+      ]
     },
     {
       "id": "thcd",
@@ -49,7 +115,8 @@
       "description": "Localization (lang) mod: see its page for what it changes and how to install it.",
       "note": "",
       "config": {},
-      "warning": "Conflicts with War Tinder's Historical Localization Mod (same files): install only one of them."
+      "warning": "Conflicts with War Tinder's Historical Localization Mod (same files): install only one of them.",
+      "tags": []
     }
   ],
   "sights": [
@@ -60,7 +127,11 @@
       "url": "https://live.warthunder.com/post/1111735/en/",
       "description": "All historical, semi-historical and realistic sights in one pack (version of 28/01/2026). Not every vehicle has one. Made for realism, not to improve aiming.",
       "note": "Installation is explained in the pack. No config.blk setting is needed: then choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.",
-      "config": {}
+      "config": {},
+      "tags": [
+        "realistic",
+        "historical"
+      ]
     }
   ]
 }

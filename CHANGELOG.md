@@ -16,6 +16,8 @@ All notable changes to My Hangar are listed here. The format follows
   Localization Mod, THCD; a realistic and historical sight pack). Add or replace entries with your own
   `mods.json` in the data folder, including extra `config` keys a mod needs.
   Mods that replace the same files (OPEX and RCSM, War Tinder's mod and THCD) show a warning.
+  Four OPEX crew voice packs (Russian, US, French, German) are listed too. Mods carry tags (voice, music,
+  realistic, historical…) shown on each entry, with a tag filter above the list.
 
 ### Changed
 - The Flatpak can now write to the Steam game folders (it only read them before), which the Mods tabs need to

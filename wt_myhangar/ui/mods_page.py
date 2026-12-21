@@ -4,7 +4,15 @@ from ..config import ASSETS_DIR, DATA_DIR
 from ..core import gamemods
 from ..i18n import N_, tr
 from .gi_setup import Adw, Gdk, Gtk
-from .widgets import Page, Rows, action_row, select_folder, switch
+from .widgets import Combo, Page, Rows, action_row, select_folder, switch
+
+
+# Étiquettes connues : traduites si elles figurent ici, affichées telles quelles sinon.
+TAGS = (N_("voice"), N_("music"), N_("overhaul"), N_("realistic"), N_("historical"), N_("aircraft"), N_("engines"))
+
+
+def tag_label(tag: str) -> str:
+    return tr(tag) if tag in TAGS else tag
 
 
 def read_json(path):
@@ -37,7 +45,8 @@ class ModsPage(Page):
         self.mods = Rows()
         if self.key:
             self.add(tr("Status"), self.status)
-        self.add(tr("Recommended mods"), self.mods, description=tr(self.mods_intro))
+        self.tag = Combo(tr("Tag"), [("", tr("All"))], "", lambda _k: self.refresh())
+        self.add(tr("Recommended mods"), self.tag, self.mods, description=tr(self.mods_intro))
 
     def folder_chosen(self, path):
         self.ctx.state["game_dir"] = path
@@ -98,8 +107,16 @@ class ModsPage(Page):
         rows = []
         catalogue = gamemods.load_catalogue(read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"),
                                             self.kind)
+        found = sorted({t for mod in catalogue for t in mod["tags"]})
+        self.tag.set_items([("", tr("All")), *[(t, tag_label(t)) for t in found]], self.tag.key)
+        self.tag.set_visible(bool(found))
         for mod in catalogue:
-            parts = [f"{tr('by')} {mod['author']}" if mod["author"] else "", mod["description"], mod["note"]]
+            if self.tag.key and self.tag.key not in mod["tags"]:
+                continue
+            by = f"{tr('by')} {mod['author']}" if mod["author"] else ""
+            if mod["tags"]:
+                by += (" · " if by else "") + ", ".join(tag_label(t) for t in mod["tags"])
+            parts = [by, mod["description"], mod["note"]]
             if mod["warning"]:
                 parts.append(f"{tr('Warning')}: {mod['warning']}")
             buttons = []

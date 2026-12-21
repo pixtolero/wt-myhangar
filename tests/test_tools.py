@@ -383,7 +383,10 @@ class GameModsTest(unittest.TestCase):
         from wt_myhangar.core import gamemods
         bundled = json.loads((ASSETS_DIR / "mods.json").read_text(encoding="utf-8"))
         mods = gamemods.load_catalogue(bundled)
-        self.assertEqual([m["id"] for m in mods], ["opex", "rcsm", "phmm"])
+        self.assertEqual([m["id"] for m in mods],
+                         ["opex", "rcsm", "phmm", "opex-ru", "opex-us", "opex-fr", "opex-de"])
+        voices = [m["id"] for m in mods if "voice" in m["tags"]]
+        self.assertEqual(voices, ["opex-ru", "opex-us", "opex-fr", "opex-de"])
         self.assertTrue(all(m["url"].startswith("https://live.warthunder.com/") for m in mods))
         self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="lang")], ["wthlm", "thcd"])
         self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="sights")], ["rastmust"])
@@ -396,6 +399,8 @@ class GameModsTest(unittest.TestCase):
         merged = {m["id"]: m for m in gamemods.load_catalogue(bundled, mine)}
         self.assertEqual(merged["rcsm"]["name"], "Mine")
         self.assertEqual(merged["rcsm"]["config"], {"useLoopsForGunSound": True})
+        tagged = gamemods.load_catalogue({"sound": [{"id": "t", "name": "T", "tags": [" Voice ", 3, ""]}]})
+        self.assertEqual(tagged[0]["tags"], ["voice"])
         self.assertEqual(gamemods.load_catalogue(None, "x"), [])
 
 
