@@ -239,6 +239,7 @@ class Page(Adw.Bin):
     icon = ""
     needs_game_data = True
     needs_stats = False
+    uses_mode = True            # False : le sélecteur de mode de jeu de l'en-tête est masqué sur cet onglet
 
     def __init__(self, ctx):
         super().__init__()

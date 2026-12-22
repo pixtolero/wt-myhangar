@@ -5,6 +5,11 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Changed
+- The game mode selector (Arcade / Realistic / Simulator) is hidden on the Mods tabs: mods apply to every mode.
+
 ## [0.10.4] - 2026-12-22
 
 ### Added

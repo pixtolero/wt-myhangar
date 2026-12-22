@@ -448,6 +448,7 @@ class Window(Adw.ApplicationWindow):
 
     def update_view(self):
         page = self.pages[self.current]
+        self.modes.set_visible(page.uses_mode)
         if page.needs_game_data and not self.ctx.data:
             self.stack.set_visible_child_name("loading")
             return

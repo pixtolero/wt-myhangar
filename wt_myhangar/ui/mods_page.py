@@ -28,6 +28,7 @@ class ModsPage(Page):
     block, key = "", ""             # réglage de config.blk ; vides : aucun réglage à faire
     folder_parts = ()               # dossier du jeu où l'on place les fichiers du mod
     needs_game_data = False
+    uses_mode = False           # les mods valent pour tous les modes de jeu
     switch_label = intro = mods_intro = ""
     msg_on = msg_off = msg_unset = msg_no_folder = msg_folder = toast_on = toast_off = ""
 

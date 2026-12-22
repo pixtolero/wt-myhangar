@@ -27,6 +27,18 @@ class ComboTest(unittest.TestCase):
         self.assertEqual(calls, ["c", "b"])
 
 
+class ModsPagesTest(unittest.TestCase):
+    def test_mods_pages_do_not_use_the_game_mode(self):
+        try:
+            from wt_myhangar.ui import mods_page
+            from wt_myhangar.ui.widgets import Page
+        except (ImportError, ValueError):
+            self.skipTest("PyGObject indisponible")
+        self.assertTrue(Page.uses_mode)
+        for page in (mods_page.SoundModsPage, mods_page.LocalizationPage, mods_page.SightsPage):
+            self.assertFalse(page.uses_mode, page.__name__)
+
+
 class TrayLayoutTest(unittest.TestCase):
     def test_layout_lists_the_entries(self):
         try:
