@@ -16,6 +16,7 @@ CLASSES = {"done": "success", "ahead": "success", "behind": "warning", "late": "
 class PlannerPage(Page):
     title = N_("Planner")
     icon = "x-office-calendar-symbolic"
+    uses_mode = False           # n'utilise pas le mode de jeu de l'en-tête
     needs_game_data = False
 
     def __init__(self, ctx):

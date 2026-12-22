@@ -22,6 +22,7 @@ def line(part: dict) -> str:
 class BalancePage(Page):
     title = N_("Nation Balance")
     icon = "mark-location-symbolic"
+    uses_mode = False           # n'utilise pas le mode de jeu de l'en-tête
 
     def __init__(self, ctx):
         super().__init__(ctx)

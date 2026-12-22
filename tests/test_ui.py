@@ -37,6 +37,9 @@ class ModsPagesTest(unittest.TestCase):
         self.assertTrue(Page.uses_mode)
         for page in (mods_page.SoundModsPage, mods_page.LocalizationPage, mods_page.SightsPage):
             self.assertFalse(page.uses_mode, page.__name__)
+        from wt_myhangar.ui import app
+        unused = {key for key, cls in app.PAGES if not cls.uses_mode}
+        self.assertEqual(unused, {"sound", "lang", "sights", "balance", "planner", "predictions", "lfg"})
 
 
 class TrayLayoutTest(unittest.TestCase):

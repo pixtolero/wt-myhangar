@@ -12,6 +12,7 @@ BRS = [br_from_economic(rank) for rank in range(0, 39)]
 class LfgPage(Page):
     title = N_("Squad finder")
     icon = "system-users-symbolic"
+    uses_mode = False           # n'utilise pas le mode de jeu de l'en-tête
     needs_game_data = False
 
     def __init__(self, ctx):

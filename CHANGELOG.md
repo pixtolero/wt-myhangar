@@ -8,7 +8,8 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
-- The game mode selector (Arcade / Realistic / Simulator) is hidden on the Mods tabs: mods apply to every mode.
+- The game mode selector (Arcade / Realistic / Simulator) is hidden on the tabs that do not use it: the Mods tabs
+  (mods apply to every mode), Nation Balance, Planner, Predictions and Squad finder (which has its own game mode).
 
 ## [0.10.4] - 2026-12-22
 

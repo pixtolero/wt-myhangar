@@ -55,6 +55,7 @@ def load():
 class PredictPage(Page):
     title = N_("Predictions")
     icon = "weather-overcast-symbolic"
+    uses_mode = False           # n'utilise pas le mode de jeu de l'en-tête
     needs_game_data = False
 
     def __init__(self, ctx):
