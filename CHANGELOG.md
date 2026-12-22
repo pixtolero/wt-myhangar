@@ -5,7 +5,7 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
-## [Unreleased]
+## [0.10.4] - 2026-12-22
 
 ### Added
 - New "Mods" category with three tabs. Sound Mods and Localization find the game folder (Steam, Steam Flatpak

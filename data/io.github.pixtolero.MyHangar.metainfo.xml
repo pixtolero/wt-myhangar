@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.10.4" date="2026-12-22">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.4</url>
+      <description>
+        <p>New Mods category (sound, localization and sight mods, with the game's config.blk setting switched for you), a redrawn monochrome tray icon, and Flatpak write access to the Steam folders.</p>
+      </description>
+    </release>
     <release version="0.10.3" date="2026-12-20">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.3</url>
       <description>
