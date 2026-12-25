@@ -1,3 +1,4 @@
+from ..core import armament as armament_core
 from ..core import bombing
 from ..gamedata import NATIONS
 from ..i18n import N_, options, tr
@@ -22,6 +23,24 @@ def item_text(items, names):
     return " + ".join(f"{item['count']} × {names.get(item['bombId'], item['bombId'])}" for item in items)
 
 
+def build_text(build, armament, names):
+    parts = []
+    for slot, name in sorted(build.items()):
+        option = armament_core.option_at(armament, slot, name)
+        labels = []
+        for entry in (option or {}).get("stores", []):
+            store = entry["store"]
+            bomb, missile = store.get("bomb"), store.get("missile")
+            if bomb:
+                labels.append(f"{entry['count'] * bomb['count']} × {names.get(bomb['id'], bomb['id'])}")
+            elif missile:
+                labels.append(f"{entry['count'] * missile['count']} × {store.get('short') or store['name']}")
+            else:
+                labels.append(store["name"])
+        parts.append(f"{slot}: {', '.join(labels)}")
+    return "; ".join(parts)
+
+
 def plan_text(bases, names):
     if not bases:
         return ""
@@ -41,6 +60,12 @@ class BombingPage(Page):
         super().__init__(ctx)
         self.data, self.loading, self.three = None, False, False
         self.mounts, self.estimates = {}, set()
+        self.armament_data = None
+        self.armament_loading = False
+        self.armament_cache = {}
+        self.planner_cache = {}
+        self.planner_loading = False
+        self.planner_requested = set()
         self.status = Rows()
         self.status_group = self.add("", self.status)
         self.nation = Combo(tr("Nation"), options(NATIONS), "germany", self.nation_changed)
@@ -81,12 +106,92 @@ class BombingPage(Page):
         self.data = data
         self.mounts = data.get("mounts") or {}
         self.estimates = {b["id"] for b in data["bombs"] if b.get("damageSource") == "estimate"}
+        self.bombs_by_id = {b["id"]: b for b in data["bombs"]}
+        self.planner_cache = {}
         self.status_group.set_visible(False)
         bombs = sorted((b for b in data["bombs"] if b.get("damageValue")), key=lambda b: label(b))
         self.damage = {b["id"]: b["damageValue"] for b in bombs}
         self.names = {b["id"]: label(b) for b in data["bombs"]}
         self.bomb.set_items([(b["id"], f"{bomb_label(b)} ({b['massLabel']})") for b in bombs])
         self.nation_changed(self.nation.key)
+
+    def ensure_armament(self, aircraft_id=None):
+        if not self.data or self.armament_data is not None or self.armament_loading:
+            return
+        plane = self.plane(aircraft_id or self.aircraft.key)
+        if not plane or self.mounts.get(plane["id"]) != "pylons":
+            return
+        self.armament_loading = True
+        run_async(armament_core.load, self.armament_ready, self.armament_failed)
+
+    def armament_ready(self, data):
+        self.armament_data = data
+        self.armament_loading = False
+        self.armament_cache = {}
+        self.planner_cache = {}
+        self.draw()
+
+    def armament_failed(self, _error):
+        self.armament_data = {"armament": {}, "images": {}}
+        self.armament_loading = False
+        self.draw()
+
+    def armament_for(self, plane_id):
+        if not self.armament_data:
+            return None
+        unit_id = (self.armament_data.get("images") or {}).get(plane_id)
+        source = self.armament_data.get("armament") or {}
+        if not unit_id or unit_id not in source.get("units", {}):
+            return None
+        if unit_id not in self.armament_cache:
+            try:
+                self.armament_cache[unit_id] = armament_core.decode(source, unit_id)
+            except (KeyError, IndexError, TypeError, ValueError):
+                self.armament_cache[unit_id] = None
+        return self.armament_cache[unit_id]
+
+    def ensure_planner(self, plane, armament):
+        if not plane or armament is None or self.planner_loading:
+            return
+        jobs = {}
+        for option in plane.get("options", []):
+            if option.get("gameSetup"):
+                continue
+            for schedule in option.get("schedules", []):
+                if schedule.get("noSetup"):
+                    continue
+                items = bombing.payload(schedule)
+                key = (plane["id"], items_key(items))
+                if items and key not in self.planner_cache:
+                    jobs[key] = (items, armament)
+        if not jobs:
+            return
+        self.planner_loading = True
+        self.planner_requested = set(jobs)
+
+        def work():
+            results = {}
+            for key, (items, unit) in jobs.items():
+                try:
+                    results[key] = armament_core.plan_loadout(unit, items, self.bombs_by_id)
+                except (KeyError, IndexError, TypeError, ValueError):
+                    results[key] = None
+            return results
+
+        run_async(work, self.planner_ready, self.planner_failed)
+
+    def planner_ready(self, results):
+        self.planner_cache.update(results)
+        self.planner_loading = False
+        self.planner_requested = set()
+        self.draw()
+
+    def planner_failed(self, _error):
+        for key in self.planner_requested:
+            self.planner_cache[key] = None
+        self.planner_loading = False
+        self.planner_requested = set()
+        self.draw()
 
     def nation_changed(self, nation):
         if not self.data:
@@ -101,6 +206,7 @@ class BombingPage(Page):
             air = self.data["battle-ratings"].get(aircraft_id, {}).get("air") or []
             br = air[self.ctx.mode] if len(air) == 3 and air[self.ctx.mode] else plane["br"]
             self.br.set_value(br)
+        self.ensure_armament(aircraft_id)
         self.draw()
 
     def mode_changed(self):
@@ -121,8 +227,15 @@ class BombingPage(Page):
         version, date = meta.get("sheetVersion"), meta.get("generatedAt")
         if version or date:
             description += "\n" + tr("Data version: {version} · {date}", version=version or "—", date=date or "—")
-        self.plans_group.set_description(description)
         plane = self.plane(self.aircraft.key)
+        if plane and plane.get("source") == "game":
+            description += "\n" + tr("Generated from game files")
+        self.plans_group.set_description(description)
+        armament = self.armament_for(plane["id"]) if plane and self.mounts.get(plane["id"]) == "pylons" else None
+        armament_loaded = bool(plane and self.mounts.get(plane["id"]) == "pylons"
+                               and self.armament_data and self.armament_data.get("armament")
+                               and (self.armament_data.get("images") or {}).get(plane["id"]))
+        self.ensure_planner(plane, armament)
         rows, seen = [], set()
         for option in (plane or {}).get("options", []):
             schedule = bombing.schedule_for(option, source_hp)
@@ -149,8 +262,30 @@ class BombingPage(Page):
                 notes.append(tr("Recomputed for these conditions"))
             if not splittable:
                 notes.append(tr("Fixed setup: payload cannot be split"))
-            if schedule.get("sheetPlan"):
-                notes.append(tr("Adapted to the aircraft's hardpoints"))
+            substitutions = [item for base in schedule.get("bases", []) for item in base.get("items", [])
+                             if item.get("sheetBombId")]
+            if schedule.get("sheetPlan") or substitutions:
+                detail = ", ".join(dict.fromkeys(f"{item['sheetBombId']} → {item['bombId']}"
+                                                  for item in substitutions))
+                notes.append(tr("Adapted to the aircraft's hardpoints") + (f": {detail}" if detail else ""))
+            if splittable and not schedule.get("noSetup"):
+                if armament is not None:
+                    planner_key = (plane["id"], items_key(items))
+                    if planner_key in self.planner_cache:
+                        planner = self.planner_cache[planner_key]
+                        if planner:
+                            notes.append(tr("Pylons: {build}", build=build_text(planner["build"], armament, self.names)))
+                            if planner["missiles"]:
+                                missiles = "; ".join(f"{item['count']} × {item['name']}" for item in planner["missiles"])
+                                notes.append(tr("AAM: {missiles}", missiles=missiles))
+                            if planner["unmet"]:
+                                dependencies = ", ".join(f"{rule[0]}:{rule[1]} → {rule[2]}:{rule[3]}"
+                                                         for rule in planner["unmet"])
+                                notes.append(tr("Unmet hardpoint dependencies") + f": {dependencies}")
+                        elif armament_loaded:
+                            notes.append(tr("No valid setup for this payload"))
+                elif armament_loaded:
+                    notes.append(tr("No valid setup for this payload"))
             if schedule.get("noSetup"):
                 notes.append(tr("No valid setup for this payload"))
             if plan["unlisted"]:
