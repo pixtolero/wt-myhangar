@@ -239,6 +239,142 @@ class Tiles(Gtk.FlowBox):
             self.append(box)
 
 
+class BattleTable(Gtk.Box):
+    """Tableau riche des battles avec vue détaillée expansible."""
+
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["battle-table"])
+        self._rows = []
+        self._expanded = set()
+
+    def fill(self, battles, data, on_action=None):
+        """Remplit le tableau avec les battles. `on_action(action, battle)` pour les boutons."""
+        self._rows = []
+        while child := self.get_first_child():
+            self.remove(child)
+        if not battles:
+            self.append(Gtk.Label(label=tr("No battles to display."), css_classes=["dim-label"],
+                                  margin_top=24, margin_bottom=24))
+            return
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, css_classes=["battle-table-header"])
+        header.append(Gtk.Label(label=tr("Date / Map"), xalign=0, hexpand=True))
+        header.append(Gtk.Label(label=tr("BR"), width_chars=6))
+        header.append(Gtk.Label(label=tr("Result"), width_chars=8))
+        header.append(Gtk.Label(label=tr("K/D"), width_chars=6))
+        header.append(Gtk.Label(label=tr("Score"), width_chars=8))
+        self.append(header)
+        for battle in battles:
+            self._add_battle_row(battle, data, on_action)
+
+    def _add_battle_row(self, battle, data, on_action):
+        from ..gamedata import br_from_economic, MODES
+        from ..core import history, matchmaking
+        import datetime as dt
+
+        row_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["battle-row"])
+        sid = battle.get("session", "")
+        is_expanded = sid in self._expanded
+        if is_expanded:
+            row_box.add_css_class("expanded")
+
+        # Résumé
+        summary = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, css_classes=["battle-summary"])
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["battle-main"], hexpand=True)
+
+        when = dt.datetime.fromtimestamp(battle["time"]).strftime("%d/%m/%Y %H:%M")
+        map_name = history.map_name(battle.get("map", "")) or tr("Unknown map")
+        mode = MODES[battle["mode"]] if battle.get("mode") is not None else ""
+        my_br = br_from_economic(battle["mine"])
+        top_br = br_from_economic(battle["top"])
+        title = f"{map_name} · {mode}"
+        subtitle = f"{when} · BR {br_text(my_br)} → {br_text(top_br)}"
+        main.append(Gtk.Label(label=title, xalign=0, css_classes=["battle-title"]))
+        main.append(Gtk.Label(label=subtitle, xalign=0, css_classes=["battle-subtitle"]))
+        summary.append(main)
+
+        # Stats
+        stats = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, css_classes=["battle-stats"])
+        kd = battle["kills"] / battle["deaths"] if battle["deaths"] else battle["kills"]
+        for value, label in [(f"{kd:.2f}", tr("K/D")), (fmt(battle["score"]), tr("Score"))]:
+            stat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["battle-stat"])
+            stat.append(Gtk.Label(label=value, css_classes=["battle-stat-value"]))
+            stat.append(Gtk.Label(label=label, css_classes=["battle-stat-label"]))
+            stats.append(stat)
+        summary.append(stats)
+
+        # Résultat
+        status = battle.get("status", "other")
+        result_label = {"success": tr("Victory"), "fail": tr("Defeat")}.get(status, tr("Other"))
+        result_class = {"success": "win", "fail": "loss"}.get(status, "draw")
+        result = Gtk.Label(label=result_label, css_classes=["battle-result", result_class])
+        summary.append(result)
+
+        # Bouton expand
+        expand_btn = Gtk.Button(label=tr("−") if is_expanded else tr("+"),
+                                css_classes=["battle-expand", "flat"])
+        expand_btn.connect("clicked", lambda _b: self._toggle(sid, battles, data, on_action))
+        summary.append(expand_btn)
+        row_box.append(summary)
+
+        # Détails expansibles
+        if is_expanded:
+            details = self._build_details(battle, data, on_action)
+            row_box.append(details)
+
+        self.append(row_box)
+
+    def _toggle(self, sid, battles, data, on_action):
+        if sid in self._expanded:
+            self._expanded.discard(sid)
+        else:
+            self._expanded.add(sid)
+        self.fill(battles, data, on_action)
+
+    def _build_details(self, battle, data, on_action):
+        from ..core import history
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["battle-details"])
+
+        # Stats-detailnées
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+
+        def stat_row(label, value):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+            row.append(Gtk.Label(label=label, xalign=0, hexpand=True, css_classes=["dim-label"]))
+            row.append(Gtk.Label(label=str(value), xalign=1, css_classes=["numeric"]))
+            return row
+
+        left.append(Gtk.Label(label=tr("Your performance"), xalign=0, css_classes=["heading"]))
+        left.append(stat_row(tr("Kills"), battle.get("kills", 0)))
+        left.append(stat_row(tr("Deaths"), battle.get("deaths", 0)))
+        left.append(stat_row(tr("Assists"), battle.get("assists", 0)))
+        left.append(stat_row(tr("Score"), fmt(battle.get("score", 0))))
+        left.append(stat_row(tr("Place"), f"{battle.get('place', '?')} / {battle.get('players', '?')}"))
+        left.append(stat_row(tr("Team place"), f"{battle.get('team_place', '?')} / {battle.get('team_players', '?')}"))
+
+        right.append(Gtk.Label(label=tr("Objectives"), xalign=0, css_classes=["heading"]))
+        right.append(stat_row(tr("Air kills"), battle.get("air", 0)))
+        right.append(stat_row(tr("Ground kills"), battle.get("ground", 0)))
+        right.append(stat_row(tr("Naval kills"), battle.get("naval", 0)))
+        right.append(stat_row(tr("Captures"), battle.get("captures", 0)))
+        right.append(stat_row(tr("Zone damage"), fmt(battle.get("zone_damage", 0))))
+        right.append(stat_row(tr("Team kills"), battle.get("team_kills", 0)))
+
+        grid.append(left)
+        grid.append(right)
+        details.append(grid)
+
+        # Actions
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, css_classes=["battle-actions"])
+        for label, action in [(tr("Export CSV"), "export"), (tr("View details"), "details")]:
+            btn = Gtk.Button(label=label, css_classes=["battle-action-btn"])
+            btn.connect("clicked", lambda _b, a=action: on_action and on_action(a, battle))
+            actions.append(btn)
+        details.append(actions)
+        return details
+
+
 class Page(Adw.Bin):
     """Onglet : `refresh` est appelé à l'affichage et après un changement global."""
     title = ""

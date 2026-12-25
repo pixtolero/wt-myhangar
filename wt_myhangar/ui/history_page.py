@@ -8,7 +8,7 @@ from .gi_setup import Adw, GLib, Gtk
 from .matchmaking_page import BRANCHES, STATUS, coloured, level, percent
 from .replay_page import ReplayPage
 from .predict_page import releases
-from .widgets import Combo, Rows, Tiles, action_row, br_text, fmt
+from .widgets import BattleTable, Combo, Rows, Tiles, action_row, br_text, fmt
 
 PAGE_SIZE = 40
 LINEUPS_SHOWN = 10
@@ -81,7 +81,8 @@ class HistoryPage(ReplayPage):
         self.note = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"])
         self.tiles = Tiles()
         self.add(tr("Overview"), self.note, self.tiles)
-        self.maps, self.kinds, self.battles = Rows(), Rows(), Rows()
+        self.maps, self.kinds = Rows(), Rows()
+        self.battles = BattleTable()
         self.map_note = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
         self.streak_tiles, self.slots, self.days = Tiles(), Rows(), Rows()
         self.place_tiles, self.combat_tiles = Tiles(), Tiles()
@@ -389,22 +390,12 @@ class HistoryPage(ReplayPage):
         self.slots.fill(self.summary_row(tr(SLOTS[key]), part) for key, part in habits.by_slot(shown))
         self.days.fill(self.summary_row(tr(WEEKDAYS[day]), part) for day, part in habits.by_weekday(shown))
 
-        rows = []
-        for battle in history.sort(shown, self.sort.key)[:self.limit]:
-            when = dt.datetime.fromtimestamp(battle["time"]).strftime(tr("%d/%m/%Y, %H:%M"))
-            lineup = ", ".join(data.vehicles[v].name for v in battle["vehicles"] if v in data.vehicles)
-            place = history.map_name(battle.get("map", ""))
-            title = (f"{place + ' · ' if place else ''}BR {br_text(br_from_economic(battle['mine']))} → "
-                     f"{br_text(br_from_economic(battle['top']))} · {tr(STATUS.get(battle['status'], N_('No result')))}")
-            text = when + " · " + tr(MODES[battle["mode"]]) if battle["mode"] is not None else when
-            above = matchmaking.above_count(battle)
-            if above:
-                text += " · " + tr("{n} players above your BR", n=above)
-            if battle.get("place"):
-                text += " · " + tr("place {place} of {players}", place=battle["place"], players=battle["players"])
-            text += " · " + tr("kills {kills} · deaths {deaths} · score {score}", kills=battle["kills"],
-                               deaths=battle["deaths"], score=fmt(battle["score"]))
-            spread = matchmaking.spread(battle)
-            rows.append(action_row(title, f"{text}\n{lineup}", [coloured(f"+{spread:.1f}", level(spread))]))
-        self.battles.fill(rows)
+        sorted_battles = history.sort(shown, self.sort.key)[:self.limit]
+        self.battles.fill(sorted_battles, data, on_action=self._on_battle_action)
         self.more.set_visible(len(shown) > self.limit)
+
+    def _on_battle_action(self, action, battle):
+        if action == "export":
+            self.export_csv()
+        elif action == "details":
+            self.toast(tr("Battle ID: {sid}", sid=battle.get("session", "?")))
