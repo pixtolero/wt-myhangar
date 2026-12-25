@@ -25,3 +25,57 @@ progressbar.compact trough { min-width: 70px; }
 progressbar.compact { min-width: 70px; }
 .news-badge { background: @accent_bg_color; color: @accent_fg_color; border-radius: 99px;
   padding: 0 7px; font-size: small; font-weight: bold; }
+
+/* === Battle History enrichi === */
+.battle-table { border: 1px solid alpha(currentColor, 0.12); border-radius: 12px; overflow: hidden; }
+.battle-table-header { background: alpha(currentColor, 0.06); padding: 10px 14px; font-weight: 700;
+  font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.05em; color: alpha(currentColor, 0.7); }
+.battle-row { padding: 12px 14px; border-top: 1px solid alpha(currentColor, 0.08); }
+.battle-row:hover { background: alpha(currentColor, 0.04); }
+.battle-row.expanded { background: alpha(currentColor, 0.03); }
+.battle-summary { display: flex; align-items: center; gap: 12px; }
+.battle-main { flex: 1; min-width: 0; }
+.battle-title { font-weight: 600; font-size: 1.05em; margin-bottom: 2px; }
+.battle-subtitle { font-size: 0.85em; color: alpha(currentColor, 0.6); }
+.battle-stats { display: flex; gap: 16px; align-items: center; }
+.battle-stat { text-align: center; min-width: 48px; }
+.battle-stat-value { font-weight: 700; font-size: 1.1em; font-variant-numeric: tabular-nums; }
+.battle-stat-label { font-size: 0.75em; color: alpha(currentColor, 0.5); text-transform: uppercase; }
+.battle-result { padding: 4px 12px; border-radius: 6px; font-weight: 600; font-size: 0.85em; }
+.battle-result.win { background: alpha(@success_color, 0.15); color: @success_color; }
+.battle-result.loss { background: alpha(@error_color, 0.15); color: @error_color; }
+.battle-result.draw { background: alpha(@warning_color, 0.15); color: @warning_color; }
+.battle-expand { background: none; border: none; color: @accent_color; cursor: pointer; padding: 4px 8px;
+  font-size: 0.85em; }
+.battle-expand:hover { text-decoration: underline; }
+.battle-details { padding: 16px; background: alpha(currentColor, 0.02); border-top: 1px solid alpha(currentColor, 0.08); }
+.team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
+.team-card { background: alpha(currentColor, 0.04); border-radius: 8px; padding: 12px; }
+.team-card.win { border-left: 3px solid @success_color; }
+.team-card.loss { border-left: 3px solid @error_color; }
+.team-name { font-weight: 700; margin-bottom: 8px; font-size: 0.9em; }
+.team-player { display: flex; justify-content: space-between; padding: 4px 0; font-size: 0.85em;
+  border-bottom: 1px solid alpha(currentColor, 0.05); }
+.team-player:last-child { border-bottom: none; }
+.team-player-name { font-weight: 500; }
+.team-player-stats { color: alpha(currentColor, 0.6); font-variant-numeric: tabular-nums; }
+.battle-actions { display: flex; gap: 8px; margin-top: 12px; }
+.battle-action-btn { padding: 6px 14px; border-radius: 6px; border: 1px solid alpha(currentColor, 0.2);
+  background: transparent; color: currentColor; cursor: pointer; font-size: 0.85em; }
+.battle-action-btn:hover { background: alpha(currentColor, 0.08); }
+.battle-action-btn.primary { background: @accent_color; color: white; border-color: transparent; }
+.battle-action-btn.primary:hover { background: shade(@accent_color, 0.9); }
+
+/* Badges de statut */
+.status-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75em;
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.status-badge.success { background: alpha(@success_color, 0.15); color: @success_color; }
+.status-badge.fail { background: alpha(@error_color, 0.15); color: @error_color; }
+.status-badge.other { background: alpha(currentColor, 0.1); color: alpha(currentColor, 0.6); }
+
+/* Filtres modernes */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.filter-chip { padding: 6px 12px; border-radius: 999px; background: alpha(currentColor, 0.06);
+  border: 1px solid alpha(currentColor, 0.12); font-size: 0.85em; cursor: pointer; }
+.filter-chip:hover { background: alpha(currentColor, 0.1); }
+.filter-chip.active { background: @accent_color; color: white; border-color: transparent; }
