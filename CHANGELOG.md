@@ -7,7 +7,14 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Replays: optional local storage of squadmate IDs and names for **Regular squadmates**, with a purge action when the
+  option is disabled or **Delete** is clicked.
+
 ### Changed
+- Replay and game-data caches are validated and stale entries are pruned; HTTP and thumbnail downloads have size limits.
+- Asynchronous data loads and replay scans ignore stale results after a folder or preference change.
+- Backup imports recursively validate and normalize nested garage, lineup, tracker and calculation sections.
 - The game mode selector (Arcade / Realistic / Simulator) is hidden on the tabs that do not use it: the Mods tabs
   (mods apply to every mode), Nation Balance, Planner, Predictions and Squad finder (which has its own game mode).
 

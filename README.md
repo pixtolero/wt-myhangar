@@ -129,7 +129,11 @@ the check off in Preferences, or run it by hand with **Check for updates** in th
 
 **My garage → Choose…**, then pick the game's `Replays` folder (common Steam
 locations are detected automatically). Only replays recorded by the game are
-read; vehicle test drives are ignored. The reader is adapted from
+read; vehicle test drives are ignored. Squadmate IDs and names are not stored
+by default. To enable **Regular squadmates**, turn on the corresponding option
+in **Preferences → Replays**; they then remain only in the local replay cache.
+Turning the option off or clicking **Delete** purges the cached identities.
+The reader is adapted from
 [WTACRP](https://github.com/ShioUmiusi/WTACRP) (MIT, see
 `wt_myhangar/assets/WTACRP-LICENSE.txt`).
 

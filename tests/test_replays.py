@@ -1,3 +1,4 @@
+import json
 import struct
 import tempfile
 import unittest
@@ -27,8 +28,13 @@ def blk(tree):
 
     queue = [("", tree)]
     for name, node in queue:                 # la file s'allonge : parcours en largeur
-        values = {k: v for k, v in node.items() if not isinstance(v, dict)}
-        children = [(k, v) for k, v in node.items() if isinstance(v, dict)]
+        values = {k: v for k, v in node.items() if not isinstance(v, (dict, list))}
+        children = []
+        for key, value in node.items():
+            if isinstance(value, dict):
+                children.append((key, value))
+            elif isinstance(value, list):
+                children.extend((key, item) for item in value if isinstance(item, dict))
         for key, value in values.items():
             kind, word = (1 if isinstance(value, str) else 12), len(data)
             data.extend(value.encode() + b"\0" if isinstance(value, str) else struct.pack("<q", value))
@@ -43,7 +49,7 @@ def blk(tree):
             + uleb(len(params) // 8) + uleb(len(data)) + data + params + b"".join(blocks))
 
 
-def replay(author, crafts, battle_class=b"", session=1, mrank=9, top=12, status="success"):
+def replay(author, crafts, battle_class=b"", session=1, mrank=9, top=12, status="success", with_mate=False):
     header = bytearray(replays.HEADER)
     struct.pack_into("<I", header, 0, replays.MAGIC)
     struct.pack_into("<I", header, replays.RESULTS_OFFSET, len(header) + 16)
@@ -54,8 +60,15 @@ def replay(author, crafts, battle_class=b"", session=1, mrank=9, top=12, status=
     header[replays.DIFFICULTY] = 0x75
     struct.pack_into("<Q", header, replays.SESSION, session)
     struct.pack_into("<I", header, replays.START_TIME, 1000 + session)
+    result = {"userId": str(author), "navalKills": 2, "deaths": 1, "score": 500}
+    if with_mate:
+        players[f"__int_{author}"].update(team=1, squadId=10)
+        players["__int_8"] = {"id": 8, "name": "Alice", "country": "country_japan", "mrank": top,
+                              "team": 1, "squadId": 10, "crafts": {"slot0": "germ_mate"}}
+        result.update(team=1, squadId=10)
+        result = [result, {"userId": "8", "name": "Alice", "team": 1, "squadId": 10, "score": 100}]
     results = {"authorUserId": str(author), "status": status,
-               "player": {"userId": str(author), "navalKills": 2, "deaths": 1, "score": 500}, "uiScriptsData": {"playersInfo": players}}
+               "player": result, "uiScriptsData": {"playersInfo": players}}
     return bytes(header) + bytes(16) + blk(results)
 
 
@@ -100,6 +113,45 @@ class ReplayTest(unittest.TestCase):
             self.assertAlmostEqual(total["spread"], 0.5)
             self.assertEqual([part["battles"] for part in matchmaking.by_step(battles)], [1, 0, 0, 1])
             self.assertEqual([br for br, _part in matchmaking.by_br(battles)], [4.0, 5.0])
+
+    def test_squadmate_identities_are_opt_in_and_purged(self):
+        self.write("a.wrpl", replay(7, ["germ_a"], with_mate=True))
+        private = replays.scan(self.folder.name)
+        self.assertEqual(private["accounts"]["7"]["battles"][0]["mates"], [])
+        identifiable = replays.scan(self.folder.name, include_squadmates=True)
+        self.assertEqual(identifiable["accounts"]["7"]["battles"][0]["mates"], [["8", "Alice"]])
+        private_path = replays._cache_path(False)
+        identifiable_path = replays._cache_path(True)
+        self.assertNotEqual(private_path, identifiable_path)
+        cached = json.loads(private_path.read_text(encoding="utf-8"))
+        for entry in cached.values():
+            if entry.get("battle"):
+                entry["battle"]["mates"] = [["8", "Alice"]]
+        private_path.write_text(json.dumps(cached), encoding="utf-8")
+        legacy = replays.CACHE_DIR / "replays-9.json"
+        legacy.write_text(json.dumps(cached), encoding="utf-8")
+        replays.purge_squadmates()
+        self.assertFalse(identifiable_path.exists())
+        self.assertFalse(legacy.exists())
+        cleaned = json.loads(private_path.read_text(encoding="utf-8"))
+        self.assertTrue(all(not entry.get("battle") or entry["battle"]["mates"] == [] for entry in cleaned.values()))
+        private_path.write_text("not json", encoding="utf-8")
+        replays.purge_squadmates()
+        self.assertFalse(private_path.exists())
+
+    def test_scan_rebuilds_bad_cache_and_prunes_deleted_files(self):
+        path = Path(self.folder.name) / "a.wrpl"
+        self.write("a.wrpl", replay(7, ["germ_a"]))
+        cache_path = replays._cache_path(False)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text("not json", encoding="utf-8")
+        found = replays.scan(self.folder.name)
+        self.assertEqual(found["read"], 1)
+        self.assertEqual(len(json.loads(cache_path.read_text(encoding="utf-8"))), 1)
+        path.unlink()
+        found = replays.scan(self.folder.name)
+        self.assertEqual((found["files"], found["read"]), (0, 0))
+        self.assertEqual(json.loads(cache_path.read_text(encoding="utf-8")), {})
 
 
 if __name__ == "__main__":

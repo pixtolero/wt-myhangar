@@ -57,7 +57,14 @@ class Context:
         i18n.set_language(self.state["language"])      # avant de construire les onglets
         self.data = None
         self.replays = None              # (dossier, résultat de l'analyse)
+        self.replay_generation = 0
+        if not self.state["save_squadmates"]:
+            replays.purge_squadmates()
         self.stats, self.stats_month, self.scores = {}, "", {}
+
+    def next_replay_generation(self) -> int:
+        self.replay_generation += 1
+        return self.replay_generation
 
     @property
     def mode(self) -> int:
@@ -79,6 +86,9 @@ class Window(Adw.ApplicationWindow):
         self.pages, self.current, self.badges = {}, "grind", {}
         self.news_ids, self.announced = [], set()
         self.load_id = 0
+        self.data_load_id = 0
+        self.auto_scan_ticket = 0
+        self.recap_ticket = 0
 
         self.stack = Gtk.Stack(hhomogeneous=False, vhomogeneous=False)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
@@ -338,15 +348,27 @@ class Window(Adw.ApplicationWindow):
         folder = state.data.get("replay_dir") or replays.guess_folder()
         if (state["auto_scan"] and folder and self.ctx.data and self.ctx.replays
                 and not getattr(self, "auto_scanning", False)):
+            self.auto_scan_ticket += 1
+            ticket = self.auto_scan_ticket
+            generation = self.ctx.next_replay_generation()
+            include = state.data.get("save_squadmates", False)
             self.auto_scanning = True
+
+            def current():
+                return (ticket == self.auto_scan_ticket and generation == self.ctx.replay_generation
+                        and folder == (state.data.get("replay_dir") or replays.guess_folder())
+                        and include == state.data.get("save_squadmates", False))
 
             def work():
                 mark = replays.fingerprint(folder)
-                return None if mark == getattr(self, "scan_mark", None) else (mark, replays.scan(folder))
+                return None if mark == getattr(self, "scan_mark", None) else (mark, replays.scan(
+                    folder, include_squadmates=include))
 
             def done(result):
+                if ticket != self.auto_scan_ticket:
+                    return
                 self.auto_scanning = False
-                if not result:
+                if not current() or not result:
                     return
                 self.scan_mark, found = result
                 before = self.battle_count()
@@ -360,9 +382,10 @@ class Window(Adw.ApplicationWindow):
                     page.draw()
 
             def failed(_error):
-                self.auto_scanning = False
+                if ticket == self.auto_scan_ticket:
+                    self.auto_scanning = False
 
-            run_async(work, done, failed)
+            run_async(work, done, failed, is_current=lambda: ticket == self.auto_scan_ticket)
         return True
 
     def first_recap_check(self):
@@ -381,11 +404,21 @@ class Window(Adw.ApplicationWindow):
             return
         folder = state.data.get("replay_dir") or replays.guess_folder()
         say = say or self.toast
+        self.recap_ticket += 1
+        ticket = self.recap_ticket
+        include = state.data.get("save_squadmates", False)
+
+        def current():
+            return (ticket == self.recap_ticket
+                    and folder == (state.data.get("replay_dir") or replays.guess_folder())
+                    and include == state.data.get("save_squadmates", False))
 
         def work():
-            return replays.scan(folder) if folder else None
+            return replays.scan(folder, include_squadmates=include) if folder else None
 
         def done(found):
+            if not current():
+                return
             accounts = found["accounts"].values() if found else ()
             account = max(accounts, key=lambda a: a["replays"], default=None)
             result = recap.week(account["battles"] if account else [], state["grind_log"], dt.datetime.now())
@@ -416,7 +449,11 @@ class Window(Adw.ApplicationWindow):
             note.set_default_action("app.show-history")
             self.get_application().send_notification("weekly-recap", note)
 
-        run_async(work, done, lambda _error: say(tr("Could not read the replays.")) if manual else None)
+        def failed(_error):
+            if current() and manual:
+                say(tr("Could not read the replays."))
+
+        run_async(work, done, failed, is_current=lambda: ticket == self.recap_ticket)
 
     def announce_detected(self, events):
         """Sortie d'une mise à jour ou premier devblog détectés dans les actualités : signalés une fois."""
@@ -472,12 +509,29 @@ class Window(Adw.ApplicationWindow):
             toast.connect("button-clicked", lambda _t: undo())
         self.toasts.add_toast(toast)
 
+    def invalidate_replay_scans(self):
+        self.ctx.next_replay_generation()
+        self.auto_scan_ticket += 1
+        self.recap_ticket += 1
+        self.auto_scanning = False
+        self.ctx.replays = None
+        self.scan_mark = None
+        for page in self.pages.values():
+            invalidate = getattr(page, "invalidate_scan", None)
+            if invalidate:
+                invalidate()
+
     def load_data(self, force=False):
+        self.data_load_id += 1
+        ticket = self.data_load_id
+        current = lambda: ticket == self.data_load_id
         self.spinner.start()
         self.retry.set_visible(False)
         self.loading.set_description(tr("Reading game data…"))
 
         def done(data):
+            if not current():
+                return
             data.rename(i18n.language())       # la langue a pu changer pendant le chargement
             self.ctx.data = data
             self.track_br(data)
@@ -487,6 +541,8 @@ class Window(Adw.ApplicationWindow):
                 self.toast(tr("Data up to date (version {version})", version=data.version))
 
         def failed(error):
+            if not current():
+                return
             self.spinner.stop()
             self.loading.set_description(tr("Could not load the game data.") + f"\n{error}")
             self.retry.set_visible(True)
@@ -494,10 +550,14 @@ class Window(Adw.ApplicationWindow):
                 self.toast(tr("Refresh failed"))
 
         def work():
+            def progress(text):
+                if current():
+                    self.loading.set_description(text)
+                return False
             return gamedata.load(0 if force else net.DAY,
-                                 lambda text: GLib.idle_add(lambda: self.loading.set_description(text) and False))
+                                 lambda text: GLib.idle_add(lambda: progress(text)))
 
-        run_async(work, done, failed)
+        run_async(work, done, failed, is_current=current)
 
     def track_br(self, data):
         """Compare les BR à ceux de la version précédemment vue ; signale les changements par un message."""
@@ -536,7 +596,7 @@ class Window(Adw.ApplicationWindow):
                 self.spinner.stop()
                 self.toast(tr("Community statistics unavailable"))
 
-        run_async(work, done, failed)
+        run_async(work, done, failed, is_current=lambda: ticket == self.load_id)
 
 
 class Application(Adw.Application):
@@ -731,6 +791,25 @@ class Application(Adw.Application):
         def check_now(_button):
             window.check_updates(manual=True, notify=lambda text: dialog.add_toast(Adw.Toast(title=text, timeout=4)))
 
+        def reset_replays():
+            window.invalidate_replay_scans()
+            window.update_view()
+
+        def squadmates_toggled(value):
+            state["save_squadmates"] = value
+            if not value:
+                replays.purge_squadmates()
+            reset_replays()
+
+        def purge_saved_squadmates(_button):
+            if squad_row.get_active():
+                squad_row.set_active(False)
+            else:
+                state["save_squadmates"] = False
+                replays.purge_squadmates()
+                reset_replays()
+            dialog.add_toast(Adw.Toast(title=tr("Done"), timeout=4))
+
         appearance = Adw.PreferencesGroup(title=tr("Appearance"))
         appearance.add(Combo(tr("Language"), [(code, name) for code, (name, _column) in i18n.LANGUAGES.items()],
                              i18n.language(), language_chosen))
@@ -748,6 +827,12 @@ class Application(Adw.Application):
                               lambda value: state.__setitem__("auto_scan", value),
                               tr("Checks the replay folder every few minutes and updates the battle tabs when a new "
                                  "battle has been recorded")))
+        squad_row = switch(tr("Regular squadmates"), state["save_squadmates"], squadmates_toggled,
+                           tr("Store squadmate IDs and names only in the local replay cache. Disable to erase them."))
+        purge_button = Gtk.Button(label=tr("Delete"), valign=Gtk.Align.CENTER)
+        purge_button.connect("clicked", purge_saved_squadmates)
+        squad_row.add_suffix(purge_button)
+        scan_group.add(squad_row)
         recap_button = Gtk.Button(label=tr("Show now"), valign=Gtk.Align.CENTER)
         recap_button.connect("clicked", lambda _b: window.check_recap(
             manual=True, say=lambda text: dialog.add_toast(Adw.Toast(title=text, timeout=6))))

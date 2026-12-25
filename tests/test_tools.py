@@ -446,6 +446,8 @@ class BackupTest(unittest.TestCase):
         raw = backup.export(data, "0.8.3")
         found = backup.parse(raw)
         self.assertEqual(found["owned"], ["a", "b"])
+        self.assertEqual(found["lineups"][0]["vehicles"], [])
+        self.assertEqual(found["grind"]["compare"]["b"]["nation"], "usa")
         self.assertNotIn("language", found)                  # réglages propres à l'ordinateur
         for bad in (b"not json", b"{}", b'{"app":"wt-myhangar","format":1,"data":{"owned":"x"}}',
                     b'{"app":"wt-myhangar","format":9,"data":{"owned":[]}}',
@@ -453,6 +455,23 @@ class BackupTest(unittest.TestCase):
                     b'{"app":"wt-myhangar","format":1,"data":{}}'):
             with self.assertRaises(ValueError):
                 backup.parse(bad)
+
+    def test_nested_sections_are_validated(self):
+        import json
+        from wt_myhangar.core import backup
+        invalid = (
+            {"grind": {"progress": {"a": "bad"}}},
+            {"grind": {"compare": {"a": {"nation": 3}}}},
+            {"lineups": [{"id": "x", "vehicles": "a"}]},
+            {"trackers": [{"target": "many"}]},
+            {"squadron": {"weekly": "many"}},
+            {"roster": {"slots": "eight"}},
+            {"lfg": {"places": []}},
+        )
+        for data in invalid:
+            raw = json.dumps({"app": "wt-myhangar", "format": 1, "data": data}).encode()
+            with self.assertRaises(ValueError):
+                backup.parse(raw)
 
 
 class VehicleStatsTest(unittest.TestCase):
@@ -700,7 +719,9 @@ class StandingTest(unittest.TestCase):
                               player(2, 1, 300, 10), player(3, 1, 200, 0), player(4, 2, 900, 20),
                               player(5, 2, 100, 21), player(6, 0, 50, 0)]}
         info = [{"id": i, "team": 1 if i < 4 else 2, "mrank": 30 + i} for i in range(1, 6)]
-        extra = replays._standing(results, "1", info, {"team": 1})
+        extra = replays._standing(results, "1", info, {"team": 1}, include_squadmates=True)
+        private = replays._standing(results, "1", info, {"team": 1})
+        self.assertEqual(private["mates"], [])
         self.assertEqual((extra["players"], extra["place"], extra["team_place"], extra["team_players"]), (5, 2, 1, 3))
         self.assertEqual((extra["squad"], extra["mates"], extra["share"]), (2, [["2", "p2"]], 50.0))
         self.assertEqual((extra["air"], extra["ground"], extra["bots"], extra["captures"]), (2, 1, 3, 1))

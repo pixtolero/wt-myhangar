@@ -55,5 +55,30 @@ class TrayLayoutTest(unittest.TestCase):
         self.assertEqual(tray.layout([("Open", None)], depth=0)[2], [])
 
 
+class AsyncTest(unittest.TestCase):
+    def test_stale_result_is_not_delivered(self):
+        from unittest.mock import patch
+        try:
+            from wt_myhangar.ui import widgets
+        except (ImportError, ValueError):
+            self.skipTest("PyGObject indisponible")
+
+        class ImmediateThread:
+            def __init__(self, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        current, done = False, []
+        with (patch.object(widgets.threading, "Thread", ImmediateThread),
+              patch.object(widgets.GLib, "idle_add", side_effect=lambda callback: callback())):
+            widgets.run_async(lambda: "old", done.append, is_current=lambda: current)
+            self.assertEqual(done, [])
+            current = True
+            widgets.run_async(lambda: "new", done.append, is_current=lambda: current)
+        self.assertEqual(done, ["new"])
+
+
 if __name__ == "__main__":
     unittest.main()

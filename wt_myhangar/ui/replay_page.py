@@ -10,6 +10,7 @@ class ReplayPage(Page):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.scanning, self.error = False, ""
+        self.scan_ticket = 0
         self.folder_row = Adw.ActionRow(use_markup=False, title=tr("Replay folder"))
         choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
         choose.connect("clicked", lambda _b: select_folder(self, self.folder, self.folder_chosen))
@@ -37,7 +38,14 @@ class ReplayPage(Page):
     def folder(self) -> str:
         return self.ctx.state.data.get("replay_dir") or replays.guess_folder()
 
+    def invalidate_scan(self):
+        self.scan_ticket += 1
+        self.scanning, self.error = False, ""
+        self.scan_button.set_sensitive(bool(self.folder))
+
     def folder_chosen(self, path):
+        self.invalidate_scan()
+        self.ctx.next_replay_generation()
         self.ctx.state["replay_dir"] = path
         self.ctx.replays = None
         self.scan()
@@ -46,17 +54,38 @@ class ReplayPage(Page):
         folder = self.folder
         if self.scanning or not folder:
             return
+        self.scan_ticket += 1
+        ticket = self.scan_ticket
+        generation = self.ctx.next_replay_generation()
+        include = self.ctx.state.data.get("save_squadmates", False)
         self.scanning, self.error = True, ""
 
+        def local_current():
+            return ticket == self.scan_ticket
+
+        def current():
+            return (local_current() and generation == self.ctx.replay_generation
+                    and folder == self.folder and include == self.ctx.state.data.get("save_squadmates", False))
+
         def done(found):
-            self.scanning, self.ctx.replays = False, (folder, found)
+            if not local_current():
+                return
+            self.scanning = False
+            if not current():
+                self.draw()
+                return
+            self.ctx.replays = (folder, found)
             self.draw()
 
         def failed(error):
-            self.scanning, self.error = False, str(error)
+            if not local_current():
+                return
+            self.scanning = False
+            if current():
+                self.error = str(error)
             self.draw()
 
-        run_async(lambda: replays.scan(folder), done, failed)
+        run_async(lambda: replays.scan(folder, include_squadmates=include), done, failed, is_current=local_current)
         self.draw()
 
     def refresh(self):

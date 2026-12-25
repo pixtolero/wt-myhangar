@@ -414,6 +414,7 @@
  "Refresh data": "Daten aktualisieren",
  "Refresh failed": "Aktualisierung fehlgeschlagen",
  "Regular squadmates": "Stammkameraden",
+ "Store squadmate IDs and names only in the local replay cache. Disable to erase them.": "Speichert IDs und Namen der Teammitglieder nur im lokalen Replay-Cache. Deaktivieren zum Löschen.",
  "Reload time": "Nachladezeit",
  "Remove from garage": "Aus der Garage entfernen",
  "Rename this lineup": "Aufstellung umbenennen",

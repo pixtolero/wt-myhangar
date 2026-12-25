@@ -1,12 +1,14 @@
 """Véhicules joués et parties disputées, d'après les replays (.wrpl) d'un dossier.
 
-Rien n'est envoyé sur le réseau et aucun pseudo d'un autre joueur n'est conservé.
+Rien n'est envoyé sur le réseau. Les identifiants et pseudonymes des coéquipiers ne sont conservés
+localement que si l'option correspondante est activée.
 La lecture du bloc de résultats (BLK binaire) est adaptée de WTACRP
 (tools/wrpl_header.py), © 2026 ShioUmiusi, licence MIT : voir
 assets/WTACRP-LICENSE.txt.
 """
 import json
 import struct
+import threading
 from pathlib import Path
 
 from . import net
@@ -17,6 +19,7 @@ RESULTS_OFFSET = 0x2AC       # position du bloc de résultats, dans l'en-tête
 BATTLE_CLASS = 0x3C8         # "test" pour un essai de véhicule
 HEADER = 1224
 MAX_RESULTS = 8_000_000
+CACHE_VERSION = 10
 DIFFICULTY = 0x2B0           # quartet bas : 0 arcade, 5 réaliste, 10 simulateur
 SESSION = 0x2DC              # identifiant de la partie (64 bits)
 LEVEL = 0x08                # chemin de la carte : "levels/avg_<carte>.bin"
@@ -146,7 +149,7 @@ def _lineup(player: dict) -> list:
     return sorted({v for v in player.get("crafts", {}).values() if isinstance(v, str)})
 
 
-def _standing(results, author, players, me) -> dict:
+def _standing(results, author, players, me, include_squadmates: bool = False) -> dict:
     """Place dans la partie, escouade, force des équipes et détail des kills et objectifs."""
     team = me.get("team")
     everyone = [p for p in _listed(results.get("player")) if isinstance(p, dict) and p.get("team") in (1, 2)]
@@ -165,7 +168,7 @@ def _standing(results, author, players, me) -> dict:
         "players": len(everyone), "place": place(everyone) if mine else 0, "team_place": place(mates) if mine else 0,
         "team_players": len(mates), "share": round(100 * score / team_score, 1) if team_score > 0 else 0.0,
         "squad": 1 + len(squad) if squad_id and squad else 1,
-        "mates": [[str(p.get("userId")), str(p.get("name", ""))] for p in squad],
+        "mates": [[str(p.get("userId")), str(p.get("name", ""))] for p in squad] if include_squadmates else [],
         # Alignements des autres joueurs (véhicules seulement : ni pseudo ni identifiant).
         "enemies": [_lineup(q) for q in players if q.get("team") not in (team, 0)],
         "allies": [_lineup(q) for q in players if q.get("team") == team and str(q.get("id")) != author],
@@ -183,7 +186,7 @@ def _standing(results, author, players, me) -> dict:
     }
 
 
-def _battle(header, results, author, players, me):
+def _battle(header, results, author, players, me, include_squadmates: bool = False):
     """Résultat d'une partie, ou None si le BR de matchmaking n'est pas indiqué."""
     ranks = [p.get("mrank") for p in players if isinstance(p.get("mrank"), int)]
     if not isinstance(me.get("mrank"), int) or len(ranks) < 2:
@@ -203,14 +206,19 @@ def _battle(header, results, author, players, me):
         "deaths": _number(stats.get("deaths")),
         "assists": _number(stats.get("assists")),
         "score": _number(stats.get("score")),
-        **_standing(results, author, players, me),
+        **_standing(results, author, players, me, include_squadmates),
     }
 
 
 SKIPS = ("unfinished", "test", "invalid", "unreadable")     # motifs pour lesquels un fichier n'est pas retenu
+BATTLE_FIELDS = {"session", "time", "mode", "map", "kind", "nation", "mine", "top", "status", "kills", "deaths",
+                 "assists", "score", "players", "place", "team_place", "team_players", "share", "squad", "mates",
+                 "enemies", "allies", "above", "known", "ally_rank", "ally_n", "enemy_rank", "enemy_n", "air",
+                 "ground", "naval", "bots", "team_kills", "captures", "zone_damage", "award_damage", "evades",
+                 "intercepts", "vehicles"}
 
 
-def inspect(path: Path):
+def inspect(path: Path, include_squadmates: bool = False):
     """(entrée, motif) : l'entrée de `read_replay`, ou None et la raison pour laquelle le fichier est écarté.
 
     Motifs : « invalid » (pas un replay), « test » (essai d'un véhicule), « unfinished » (aucun résultat : partie
@@ -232,16 +240,16 @@ def inspect(path: Path):
     for player in players:
         if str(player.get("id")) == author:
             vehicles = sorted({v for v in player.get("crafts", {}).values() if isinstance(v, str)})
-            battle = _battle(header, results, author, players, player)
+            battle = _battle(header, results, author, players, player, include_squadmates)
             if battle:
                 battle["vehicles"] = vehicles
-            return {"uid": author, "name": player.get("name", "?"), "vehicles": vehicles, "battle": battle}, ""
+            return {"uid": author, "name": str(player.get("name") or "?"), "vehicles": vehicles, "battle": battle}, ""
     return None, "unreadable"
 
 
-def read_replay(path: Path):
+def read_replay(path: Path, include_squadmates: bool = False):
     """Identité, véhicules et résultat de l'auteur du replay, ou None."""
-    return inspect(path)[0]
+    return inspect(path, include_squadmates)[0]
 
 
 def fingerprint(folder) -> tuple:
@@ -256,36 +264,124 @@ def fingerprint(folder) -> tuple:
     return count, newest
 
 
-def scan(folder, progress=lambda done, total: None) -> dict:
-    """Parcourt le dossier. Les fichiers déjà lus sont repris du cache.
+_PRIVACY_GENERATION = 0
+_SCAN_LOCK = threading.Lock()
+_CACHE_LOCK = threading.Lock()
+
+
+def _cache_path(include_squadmates: bool) -> Path:
+    suffix = "-squadmates" if include_squadmates else ""
+    return CACHE_DIR / f"replays-{CACHE_VERSION}{suffix}.json"
+
+
+def _read_cache(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _valid_entry(entry) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    if "skip" in entry:
+        return "uid" not in entry and isinstance(entry["skip"], str) and entry["skip"] in SKIPS
+    if not all(key in entry for key in ("uid", "name", "vehicles", "battle")):
+        return False
+    if not isinstance(entry["uid"], str) or not isinstance(entry["name"], str):
+        return False
+    if not isinstance(entry["vehicles"], list) or not all(isinstance(v, str) for v in entry["vehicles"]):
+        return False
+    battle = entry["battle"]
+    if battle is None:
+        return True
+    return (isinstance(battle, dict) and BATTLE_FIELDS <= battle.keys()
+            and isinstance(battle.get("session"), str) and isinstance(battle.get("time"), (int, float))
+            and isinstance(battle.get("mates"), list))
+
+
+def _strip_squadmates(value):
+    if isinstance(value, dict):
+        return {key: ([] if key == "mates" else _strip_squadmates(child)) for key, child in value.items()}
+    if isinstance(value, list):
+        return [_strip_squadmates(child) for child in value]
+    return value
+
+
+def purge_squadmates() -> None:
+    """Supprime les identités des coéquipiers des caches et invalide les scans en cours."""
+    global _PRIVACY_GENERATION
+    with _CACHE_LOCK:
+        _PRIVACY_GENERATION += 1
+        private_path = _cache_path(False)
+        try:
+            paths = list(CACHE_DIR.glob("replays-*.json"))
+        except OSError:
+            return
+        for path in paths:
+            try:
+                if path != private_path:
+                    path.unlink()
+                    continue
+                try:
+                    value = json.loads(path.read_text(encoding="utf-8"))
+                    if not isinstance(value, dict):
+                        raise ValueError("invalid replay cache")
+                except (OSError, ValueError, TypeError):
+                    path.unlink()
+                    continue
+                cleaned = _strip_squadmates(value)
+                if cleaned != value:
+                    net.atomic_write(path, json.dumps(cleaned).encode())
+            except OSError:
+                continue
+
+
+def scan(folder, progress=lambda done, total: None, include_squadmates: bool = False) -> dict:
+    """Parcourt le dossier avec un cache privé ou explicitement identifiable."""
+    with _SCAN_LOCK:
+        return _scan(folder, progress, include_squadmates)
+
+
+def _scan(folder, progress, include_squadmates: bool) -> dict:
+    """Parcourt le dossier et fusionne les entrées valides avec le cache du mode choisi.
 
     Renvoie aussi le bilan : `skipped` (nombre de fichiers écartés par motif, voir SKIPS) et `problems`
     (noms des fichiers illisibles, 20 au plus).
     """
-    files = sorted(Path(folder).rglob("*.wrpl"))
-    cache_path = CACHE_DIR / "replays-9.json"
-    try:
-        cache = json.loads(cache_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        cache = {}
+    folder_path = Path(folder).resolve()
+    files = sorted(folder_path.rglob("*.wrpl"))
+    cache_path = _cache_path(include_squadmates)
+    cache = _read_cache(cache_path)
+    if not include_squadmates:
+        cache = _strip_squadmates(cache)
+    privacy_generation = _PRIVACY_GENERATION
     accounts, read, skipped, problems = {}, 0, {reason: 0 for reason in SKIPS}, []
+    current_keys = set()
     for index, path in enumerate(files, 1):
         progress(index, len(files))
+        key = None
         try:
             info = path.stat()
             key = f"{path}|{info.st_size}|{info.st_mtime_ns}"
-            if key not in cache:
-                entry, reason = inspect(path)
+            current_keys.add(key)
+            if not _valid_entry(cache.get(key)):
+                entry, reason = inspect(path, include_squadmates)
+                if entry is not None and not _valid_entry(entry):
+                    raise ValueError("invalid replay entry")
                 cache[key] = entry or {"skip": reason}
         except (OSError, ValueError, IndexError, KeyError, TypeError, AttributeError, struct.error):
+            if key is not None:
+                cache.pop(key, None)
             skipped["unreadable"] += 1          # non mis en cache : on réessaie au prochain passage
             if len(problems) < 20:
                 problems.append(path.name)
             continue
         entry = cache[key]
         if "uid" not in entry:
-            reason = entry.get("skip", "unreadable")
-            skipped[reason] = skipped.get(reason, 0) + 1
+            reason = entry["skip"]
+            skipped[reason] += 1
             if reason == "unreadable" and len(problems) < 20:
                 problems.append(path.name)
             continue
@@ -298,7 +394,18 @@ def scan(folder, progress=lambda done, total: None) -> dict:
         battle = entry["battle"]
         if battle:                       # une partie enregistrée deux fois ne compte qu'une
             account["battles"][battle["session"]] = battle
+    for key in list(cache):
+        if key in current_keys:
+            continue
+        try:
+            cached_folder = Path(key.rsplit("|", 2)[0]).resolve()
+            cached_folder.relative_to(folder_path)
+        except (ValueError, IndexError, OSError):
+            continue
+        del cache[key]
     for account in accounts.values():
         account["battles"] = sorted(account["battles"].values(), key=lambda b: -b["time"])
-    net.atomic_write(cache_path, json.dumps(cache).encode())
+    with _CACHE_LOCK:
+        if privacy_generation == _PRIVACY_GENERATION:
+            net.atomic_write(cache_path, json.dumps(cache).encode())
     return {"files": len(files), "read": read, "skipped": skipped, "problems": problems, "accounts": accounts}

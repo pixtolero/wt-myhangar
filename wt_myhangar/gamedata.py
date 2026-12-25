@@ -70,7 +70,7 @@ def clean_name(text: str) -> str:
 
 def parse_names(units_csv: str) -> dict:
     reader = csv.reader(io.StringIO(units_csv), delimiter=";")
-    header = next(reader)
+    header = next(reader, [])
     columns = {code: header.index(column) for code, (_label, column) in i18n.LANGUAGES.items()
                if column in header}
     names = {code: {} for code in i18n.LANGUAGES}
@@ -191,8 +191,20 @@ def load(max_age: float = net.DAY, progress=lambda _msg: None) -> GameData:
     compact = CACHE_DIR / "gamedata.json"
     saved = None
     if compact.exists():
-        saved = json.loads(compact.read_text(encoding="utf-8"))
-        if saved.get("schema") != SCHEMA:
+        try:
+            candidate = json.loads(compact.read_text(encoding="utf-8"))
+            if (not isinstance(candidate, dict) or candidate.get("schema") != SCHEMA
+                    or not isinstance(candidate.get("version"), str)
+                    or not isinstance(candidate.get("vehicles"), list)
+                    or not isinstance(candidate.get("names"), dict)
+                    or not isinstance(candidate.get("rank_needs"), dict)
+                    or not isinstance(candidate.get("rank_rules"), dict)):
+                candidate = None
+            if candidate is not None:
+                GameData(candidate["version"], [Vehicle(**v) for v in candidate["vehicles"]],
+                         candidate["rank_needs"], candidate["rank_rules"], candidate["names"])
+            saved = candidate
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
             saved = None
     try:
         version = net.fetch(f"{DATAMINE}/version", max_age).decode().strip()
