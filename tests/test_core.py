@@ -114,6 +114,50 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(bombing.bases_destroyed([{"bombId": "a", "count": 25}], {"a": 100}, 1000), 2)
         self.assertEqual(bombing.bases_destroyed([{"bombId": "a", "count": 25}], {}, 1000), 0)
 
+    def test_bombing_schedule_selection(self):
+        option = {"schedules": [{"baseHp": 4000, "id": "low"}, {"baseHp": 6000, "id": "mid"},
+                                {"baseHp": 10000, "id": "high"}]}
+        self.assertEqual(bombing.schedule_for(option, 4000)["id"], "low")
+        self.assertEqual(bombing.schedule_for(option, 5000)["id"], "low")
+        self.assertEqual(bombing.schedule_for(option, 6000)["id"], "mid")
+        self.assertEqual(bombing.schedule_for(option, 12000)["id"], "high")
+        self.assertEqual(bombing.schedule_for(option, 3000)["id"], "low")
+        self.assertIsNone(bombing.schedule_for({"schedules": []}, 4000))
+
+    def test_bombing_plan_redistribution_and_fixed_setups(self):
+        schedule = {"baseHp": 4000, "basesDestroyed": 2,
+                    "bases": [{"items": [{"bombId": "a", "count": 4}]},
+                              {"items": [{"bombId": "a", "count": 4}]}]}
+        damage = {"a": 1000}
+        source = bombing.build_plan(schedule, damage, 4000, 4000, realistic=True)
+        self.assertEqual((source["source"], source["destroyed"], len(source["bases"])), ("sheet", 2, 2))
+        arcade = bombing.build_plan(schedule, damage, 4000, 8000, realistic=False)
+        self.assertEqual((arcade["source"], arcade["destroyed"], len(arcade["bases"])), ("recomputed", 1, 1))
+        self.assertEqual(arcade["bases"][0]["items"], [{"bombId": "a", "count": 8}])
+        fixed = bombing.build_plan(schedule, damage, 4000, 8000, realistic=False, splittable=False)
+        self.assertEqual((fixed["source"], fixed["destroyed"], len(fixed["bases"])), ("fixed", 0, 2))
+
+    def test_bombing_plan_leftover_and_unlisted_bases(self):
+        plan = bombing.plan_payload([{"bombId": "a", "count": 25}], {"a": 100}, 1000, 2)
+        self.assertEqual(plan["destroyed"], 2)
+        self.assertEqual(plan["leftover"], [{"bombId": "a", "count": 5}])
+        schedule = {"baseHp": 4000, "basesDestroyed": 3, "bases": [{"items": [{"bombId": "a", "count": 4}]}]}
+        source = bombing.build_plan(schedule, {"a": 1000}, 4000, 4000, realistic=True)
+        self.assertEqual((source["destroyed"], source["unlisted"]), (3, 2))
+
+    def test_bombing_load_allows_missing_optional_metadata(self):
+        from unittest.mock import patch
+
+        def fetch(url, max_age):
+            if url.endswith(("/meta.json", "/mounts.json")):
+                raise bombing.net.Unavailable("offline")
+            return {}
+
+        with patch.object(bombing.net, "fetch_json", side_effect=fetch):
+            data = bombing.load()
+        self.assertEqual(data["meta"], {})
+        self.assertEqual(data["mounts"], {})
+
 
     def test_predict(self):
         releases = [{"version": f"2.{m}", "release": d, "devblog": None, "name": ""} for m, d in

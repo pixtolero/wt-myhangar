@@ -5,6 +5,16 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Bombing calculator: identifies game-generated aircraft and sheet weapon substitutions; splittable payloads are fitted
+  to their pylons with air-to-air missile selection and hardpoint load, exclusion and dependency warnings.
+
+### Changed
+- Bombing calculator: select the schedule matching the match BR, redistribute payloads when conditions change, and show
+  setup warnings, estimated damage and the data version.
+
 ## [0.10.5] - 2026-12-25
 
 ### Added
