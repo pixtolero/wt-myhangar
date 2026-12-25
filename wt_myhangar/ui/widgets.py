@@ -6,16 +6,22 @@ from ..thumbs import loader
 from .gi_setup import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 
-def run_async(work, done, failed=None):
-    """Exécute `work` hors du fil d'interface puis renvoie le résultat à `done`."""
+def run_async(work, done, failed=None, is_current=None):
+    """Exécute `work` hors du fil d'interface puis renvoie un résultat encore actuel à `done`."""
+    def deliver(callback, *args):
+        if is_current is not None and not is_current():
+            return False
+        callback(*args)
+        return False
+
     def target():
         try:
             result = work()
         except Exception as error:        # affiché à l'utilisateur, jamais avalé
             if failed:
-                GLib.idle_add(lambda e=error: failed(e) and False)
+                GLib.idle_add(lambda e=error: deliver(failed, e))
         else:
-            GLib.idle_add(lambda: done(result) and False)
+            GLib.idle_add(lambda: deliver(done, result))
 
     threading.Thread(target=target, daemon=True).start()
 

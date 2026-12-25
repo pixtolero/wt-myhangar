@@ -13,6 +13,7 @@ class GaragePage(Page):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.found, self.scanning = None, False
+        self.scan_ticket = 0
 
         self.folder_row = Adw.ActionRow(use_markup=False, title=tr("Replay folder"))
         choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
@@ -50,8 +51,16 @@ class GaragePage(Page):
             self.show_found()
         self.show_garage()
 
+    def invalidate_scan(self):
+        self.scan_ticket += 1
+        self.scanning, self.found = False, None
+        self.scan_button.set_sensitive(bool(self.folder))
+
     def folder_chosen(self, path):
+        self.invalidate_scan()
+        self.ctx.next_replay_generation()
         self.ctx.state["replay_dir"] = path
+        self.ctx.replays = None
         self.refresh()
         self.scan()
 
@@ -59,6 +68,10 @@ class GaragePage(Page):
         if self.scanning or not self.folder:
             return
         folder = self.folder
+        self.scan_ticket += 1
+        ticket = self.scan_ticket
+        generation = self.ctx.next_replay_generation()
+        include = self.ctx.state.data.get("save_squadmates", False)
         self.scanning, self.found = True, None
         self.scan_button.set_sensitive(False)
         self.account.set_visible(False)
@@ -67,22 +80,49 @@ class GaragePage(Page):
         self.result.set_title(tr("Scanning…"))
         self.result.set_subtitle("")
 
-        def progress(done, total):
-            if done % 20 == 0:
-                GLib.idle_add(lambda: self.scanning and self.result.set_subtitle(tr("{done} / {total} files", done=done, total=total))
-                              and False)
+        def local_current():
+            return ticket == self.scan_ticket
 
-        run_async(lambda: replays.scan(folder, progress), self.scanned, self.failed)
+        def current():
+            return (local_current() and generation == self.ctx.replay_generation
+                    and folder == (self.ctx.state.data.get("replay_dir") or replays.guess_folder())
+                    and include == self.ctx.state.data.get("save_squadmates", False))
+
+        def progress(done, total):
+            if done % 20 == 0 and current():
+                GLib.idle_add(lambda: self.result.set_subtitle(tr("{done} / {total} files", done=done, total=total))
+                              if current() else False)
+
+        def done(found):
+            if not local_current():
+                return
+            self.scanning = False
+            if not current():
+                self.refresh()
+                return
+            self.scanned(folder, found)
+
+        def failed_scan(error):
+            if not local_current():
+                return
+            self.scanning = False
+            if current():
+                self.failed(error)
+            else:
+                self.refresh()
+
+        run_async(lambda: replays.scan(folder, progress, include_squadmates=include), done, failed_scan,
+                  is_current=local_current)
 
     def failed(self, error):
         self.scanning = False
-        self.scan_button.set_sensitive(True)
+        self.scan_button.set_sensitive(bool(self.folder))
         self.result.set_title(tr("Scan failed"))
         self.result.set_subtitle(str(error))
 
-    def scanned(self, found):
+    def scanned(self, folder, found):
         self.scanning, self.found = False, found
-        self.ctx.replays = (self.ctx.state.data.get("replay_dir") or replays.guess_folder(), found)
+        self.ctx.replays = (folder, found)
         accounts = sorted(found["accounts"].items(), key=lambda item: -item[1]["replays"])
         self.account.set_items([(uid, tr("{name} (replays: {n})", name=a['name'], n=a['replays'])) for uid, a in accounts])
         # Plusieurs comptes : des replays d'autres joueurs peuvent être dans le dossier.

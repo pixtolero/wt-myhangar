@@ -17,6 +17,7 @@ DEFAULTS = {
     "update_seen": "",       # dernière version déjà signalée par une notification
     "detected_seen": [],     # sorties et devblogs détectés déjà signalés (« 2.65:release »)
     "auto_scan": True,       # relit le dossier de replays toutes les quelques minutes
+    "save_squadmates": False,
     "weekly_recap": True,    # récapitulatif de la semaine, le dimanche
     "recap_seen": "",        # semaine ISO déjà récapitulée (« 2026-W51 »)
     "mode": 1,               # 0 = arcade, 1 = réaliste, 2 = simulateur

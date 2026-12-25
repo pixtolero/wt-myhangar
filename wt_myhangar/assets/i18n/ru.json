@@ -414,6 +414,7 @@
  "Refresh data": "Обновить данные",
  "Refresh failed": "Не удалось обновить",
  "Regular squadmates": "Постоянные напарники",
+ "Store squadmate IDs and names only in the local replay cache. Disable to erase them.": "Сохраняет ID и имена напарников только в локальном кэше реплеев. Отключите, чтобы удалить их.",
  "Reload time": "Время перезарядки",
  "Remove from garage": "Убрать из гаража",
  "Rename this lineup": "Переименовать состав",

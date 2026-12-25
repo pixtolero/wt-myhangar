@@ -12,6 +12,7 @@ from .config import CACHE_DIR, THUMBS
 INTERVAL = 0.22            # l'API ralentit au-delà de 300 images par minute
 RETRY_OFFLINE = 60
 MISSING_TTL = 7 * net.DAY
+MAX_THUMB_BYTES = 10 * 1024 * 1024
 
 
 class Loader:
@@ -71,7 +72,7 @@ class Loader:
             request = urllib.request.Request(f"{THUMBS}/{unit.lower()}.png",
                                              headers={"User-Agent": net.USER_AGENT})
             with urllib.request.urlopen(request, timeout=15) as response:
-                data = response.read()
+                data = net.read_response(response, MAX_THUMB_BYTES)
         except urllib.error.HTTPError as error:
             if error.code == 404:
                 net.atomic_write(missing, b"")
