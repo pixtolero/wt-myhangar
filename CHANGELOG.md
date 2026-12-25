@@ -5,6 +5,14 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [0.13.0] - 2026-12-25
+
+### Added
+- Crates: new tab to simulate Silver Lion crate openings with configurable probabilities, statistics, expected value
+  calculation and opening history.
+- Grind: new Overview view showing the total RP and Silver Lions cost to research every vehicle in a tech tree, with
+  a per-rank breakdown.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added
