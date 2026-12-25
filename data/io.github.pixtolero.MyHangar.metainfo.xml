@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.10.5" date="2026-12-25">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.5</url>
+      <description>
+        <p>Replay privacy controls, hardened caches and downloads, protection against stale asynchronous results, and recursive backup validation.</p>
+      </description>
+    </release>
     <release version="0.10.4" date="2026-12-22">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.10.4</url>
       <description>

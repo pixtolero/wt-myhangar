@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/wt-myhangar_<version>_all.deb from the working tree.  Usage: packaging/build-deb.sh 0.10.4
+# Builds dist/wt-myhangar_<version>_all.deb from the working tree.  Usage: packaging/build-deb.sh 0.10.5
 set -eu
 VERSION="${1:?usage: build-deb.sh VERSION}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

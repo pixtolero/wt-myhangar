@@ -1,4 +1,4 @@
 """My Hangar — compagnon War Thunder en libadwaita."""
 
-__version__ = "0.10.4"
+__version__ = "0.10.5"
 APP_ID = "io.github.pixtolero.MyHangar"
