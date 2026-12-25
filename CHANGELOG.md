@@ -5,6 +5,12 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Changed
+- Bombing calculator: select the schedule matching the match BR, redistribute payloads when conditions change, and show
+  setup warnings, estimated damage and the data version.
+
 ## [0.10.5] - 2026-12-25
 
 ### Added

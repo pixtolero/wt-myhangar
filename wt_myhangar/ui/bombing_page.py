@@ -9,6 +9,29 @@ def label(bomb):
     return bomb.get("chartName") or bomb.get("fullName") or bomb["id"]
 
 
+def bomb_label(bomb):
+    text = label(bomb)
+    return f"{text} · {tr('Estimate')}" if bomb.get("damageSource") == "estimate" else text
+
+
+def items_key(items):
+    return tuple(sorted((item["bombId"], item["count"]) for item in items))
+
+
+def item_text(items, names):
+    return " + ".join(f"{item['count']} × {names.get(item['bombId'], item['bombId'])}" for item in items)
+
+
+def plan_text(bases, names):
+    if not bases:
+        return ""
+    first = items_key(bases[0]["items"])
+    if all(items_key(base["items"]) == first for base in bases):
+        return " ; ".join(tr("{bomb}: {n} per base", bomb=names.get(item["bombId"], item["bombId"]),
+                             n=item["count"]) for item in bases[0]["items"])
+    return " · ".join(f"{index}: {item_text(base['items'], names)}" for index, base in enumerate(bases, 1))
+
+
 class BombingPage(Page):
     title = N_("Bombing Calculator")
     icon = "weather-severe-alert-symbolic"
@@ -17,6 +40,7 @@ class BombingPage(Page):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.data, self.loading, self.three = None, False, False
+        self.mounts, self.estimates = {}, set()
         self.status = Rows()
         self.status_group = self.add("", self.status)
         self.nation = Combo(tr("Nation"), options(NATIONS), "germany", self.nation_changed)
@@ -55,11 +79,13 @@ class BombingPage(Page):
 
     def ready(self, data):
         self.data = data
+        self.mounts = data.get("mounts") or {}
+        self.estimates = {b["id"] for b in data["bombs"] if b.get("damageSource") == "estimate"}
         self.status_group.set_visible(False)
         bombs = sorted((b for b in data["bombs"] if b.get("damageValue")), key=lambda b: label(b))
         self.damage = {b["id"]: b["damageValue"] for b in bombs}
         self.names = {b["id"]: label(b) for b in data["bombs"]}
-        self.bomb.set_items([(b["id"], f"{label(b)} ({b['massLabel']})") for b in bombs])
+        self.bomb.set_items([(b["id"], f"{bomb_label(b)} ({b['massLabel']})") for b in bombs])
         self.nation_changed(self.nation.key)
 
     def nation_changed(self, nation):
@@ -87,27 +113,60 @@ class BombingPage(Page):
     def draw(self):
         if not self.data:
             return
-        hp = bombing.base_hp(self.data["base-hp"], self.br.get_value(), self.ctx.mode == 0, self.three)
-        self.plans_group.set_description(tr("Base: {hp} HP · number of bases recalculated for this BR", hp=fmt(hp)))
+        br = self.br.get_value()
+        source_hp = bombing.base_hp(self.data["base-hp"], br, False, False)
+        hp = bombing.base_hp(self.data["base-hp"], br, self.ctx.mode == 0, self.three)
+        description = tr("Base: {hp} HP · number of bases recalculated for this BR", hp=fmt(hp))
+        meta = self.data.get("meta") or {}
+        version, date = meta.get("sheetVersion"), meta.get("generatedAt")
+        if version or date:
+            description += "\n" + tr("Data version: {version} · {date}", version=version or "—", date=date or "—")
+        self.plans_group.set_description(description)
         plane = self.plane(self.aircraft.key)
         rows, seen = [], set()
         for option in (plane or {}).get("options", []):
-            for schedule in option.get("schedules", []):
-                items = bombing.payload(schedule)
-                key = tuple(sorted((i["bombId"], i["count"]) for i in items))
-                if not items or key in seen:
-                    continue
-                seen.add(key)
-                text = " + ".join(f"{i['count']} × {self.names.get(i['bombId'], i['bombId'])}" for i in items)
-                each = " ; ".join(tr("{bomb}: {n} per base", bomb=self.names.get(i['bombId'], i['bombId']),
-                                     n=bombing.per_base(self.damage.get(i['bombId'], 0), hp) or '—')
-                                  for i in items)
-                note = f"\n{option['note']}" if option.get("note") else ""
-                destroyed = bombing.bases_destroyed(items, self.damage, hp)
-                rows.append((destroyed, action_row(text, each + note,
-                                                   tr("bases: {n}", n=destroyed))))
-        rows.sort(key=lambda r: -r[0])
-        self.loadouts.fill((r for _, r in rows), tr("No known loadout for this aircraft."))
+            schedule = bombing.schedule_for(option, source_hp)
+            if not schedule:
+                continue
+            splittable = not option.get("gameSetup") and self.mounts.get((plane or {}).get("id")) != "setups"
+            plan = bombing.build_plan(schedule, self.damage, source_hp, hp, realistic=self.ctx.mode == 1,
+                                      three_bases=self.three, splittable=splittable)
+            destroyed = 0 if schedule.get("noSetup") else plan["destroyed"]
+            items = bombing.payload(schedule)
+            key = (items_key(items), tuple((index, items_key(base["items"]))
+                                           for index, base in enumerate(plan["bases"])),
+                   bool(option.get("gameSetup")), bool(schedule.get("noSetup")),
+                   bool(option.get("discouraged")), bool(schedule.get("sheetPlan")))
+            if not items or key in seen:
+                continue
+            seen.add(key)
+            notes = []
+            if option.get("note"):
+                notes.append(option["note"])
+            if schedule.get("bracketNote"):
+                notes.append(schedule["bracketNote"])
+            if plan["source"] == "recomputed":
+                notes.append(tr("Recomputed for these conditions"))
+            if not splittable:
+                notes.append(tr("Fixed setup: payload cannot be split"))
+            if schedule.get("sheetPlan"):
+                notes.append(tr("Adapted to the aircraft's hardpoints"))
+            if schedule.get("noSetup"):
+                notes.append(tr("No valid setup for this payload"))
+            if plan["unlisted"]:
+                notes.append(tr("Source counts bases without itemized payload"))
+            if any(item["bombId"] in self.estimates for item in items):
+                notes.append(tr("Estimate"))
+            note = "\n".join(notes)
+            subtitle = "\n".join(part for part in (plan_text(plan["bases"], self.names), note) if part)
+            rows.append(((bool(option.get("discouraged")), bool(schedule.get("noSetup")), -destroyed),
+                         action_row(item_text(items, self.names), subtitle, tr("bases: {n}", n=destroyed))))
+        rows.sort(key=lambda row: row[0])
+        self.loadouts.fill((row for _, row in rows), tr("No known loadout for this aircraft."))
+        bomb = next((b for b in self.data["bombs"] if b["id"] == self.bomb.key), None)
         damage = self.damage.get(self.bomb.key, 0)
+        subtitle = tr("Damage per bomb: {damage}", damage=fmt(damage))
+        if bomb and bomb.get("damageSource") == "estimate":
+            subtitle += f" · {tr('Estimate')}"
         self.count.fill([action_row(tr("Bombs needed to destroy one base: {n}", n=bombing.per_base(damage, hp)),
-                                    tr("Damage per bomb: {damage}", damage=fmt(damage)))])
+                                    subtitle)])
