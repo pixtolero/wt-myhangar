@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.13.1" date="2026-12-25">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.13.1</url>
+      <description>
+        <p>Default crate updated to match the Snowman event crate composition (60,000 SL, vehicles, decorations, decals, camouflages, profile icons).</p>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-12-25">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.13.0</url>
       <description>

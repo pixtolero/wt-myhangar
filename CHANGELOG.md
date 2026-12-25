@@ -5,6 +5,12 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [0.13.1] - 2026-12-25
+
+### Changed
+- Crates: default crate updated to match the Snowman event crate composition (60,000 SL price, reward categories:
+  vehicles, decorations, decals, camouflages, profile icons, Silver Lions, consumables).
+
 ## [0.13.0] - 2026-12-25
 
 ### Added
