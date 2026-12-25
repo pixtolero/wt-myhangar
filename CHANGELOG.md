@@ -5,6 +5,16 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [0.12.0] - 2026-12-25
+
+### Added
+- Battle History: rich table view with expandable battle details, showing per-battle statistics (K/D, score, place,
+  kills by category, captures, damage) in a card-based layout.
+- Battle History: modernized design with status badges (victory/defeat), filter chips and improved visual hierarchy.
+
+### Changed
+- Battle History: replaced the plain list of battles with a structured table view inspired by community tools.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added
