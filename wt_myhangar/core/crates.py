@@ -36,32 +36,23 @@ class Crate:
         return None
 
 
-# Crates communes avec probabilités approximatives (à ajuster par l'utilisateur).
+# Crate par défaut basée sur la Snowman (crate événementielle hivernale).
+# Composition approximative : véhicules ~27%, decorations ~27%, decals ~31%,
+# camouflages ~10%, profile icons ~3%, Silver Lions ~2%, consommables ~2%.
+# Les probabilités exactes ne sont pas publiques par Gaijin.
 DEFAULT_CRATES = [
     Crate(
-        id="silver_lion_basic",
-        name="Basic Silver Lion Crate",
-        price=100,
+        id="snowman",
+        name="Snowman Crate",
+        price=60000,
         rewards=[
-            CrateReward("sl_50", "50 Silver Lions", 40.0, "currency"),
-            CrateReward("sl_100", "100 Silver Lions", 25.0, "currency"),
-            CrateReward("sl_200", "200 Silver Lions", 15.0, "currency"),
-            CrateReward("sl_500", "500 Silver Lions", 10.0, "currency"),
-            CrateReward("vehicle_common", "Common Vehicle", 8.0),
-            CrateReward("vehicle_rare", "Rare Vehicle", 2.0),
-        ],
-    ),
-    Crate(
-        id="silver_lion_premium",
-        name="Premium Silver Lion Crate",
-        price=500,
-        rewards=[
-            CrateReward("sl_200", "200 Silver Lions", 30.0, "currency"),
-            CrateReward("sl_500", "500 Silver Lions", 25.0, "currency"),
-            CrateReward("sl_1000", "1000 Silver Lions", 15.0, "currency"),
-            CrateReward("vehicle_common", "Common Vehicle", 15.0),
-            CrateReward("vehicle_rare", "Rare Vehicle", 10.0),
-            CrateReward("vehicle_epic", "Epic Vehicle", 5.0),
+            CrateReward("vehicle", "Vehicle", 27.0),
+            CrateReward("decoration", "Decoration", 27.0),
+            CrateReward("decal", "Decal", 31.0),
+            CrateReward("camouflage", "Camouflage", 10.0),
+            CrateReward("profile_icon", "Profile Icon", 3.0),
+            CrateReward("sl_10k", "10,000 – 1,000,000 Silver Lions", 1.5, "currency"),
+            CrateReward("consumable", "Consumable (booster, backup, etc.)", 0.5, "consumable"),
         ],
     ),
 ]
