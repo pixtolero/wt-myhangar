@@ -31,20 +31,19 @@ from .planner_page import PlannerPage
 from .roster_page import RosterPage
 from .predict_page import PredictPage, load as load_news
 from .squadron_page import SquadronPage
-from .crates_page import CratesPage
 from .widgets import Combo, action_row, run_async, switch
 
 # Sidebar sections, in display order: (title, pages).
 SECTIONS = [(N_("Progression"), ["grind", "garage", "balance", "roster", "changes", "squadron", "planner"]),
             (N_("Analysis"), ["matchmaking", "history", "statistics", "compare"]),
             (N_("Community"), ["meta", "heatmap", "predictions", "lfg"]),
-            (N_("Tools"), ["farming", "bombing", "crates"]),
+            (N_("Tools"), ["farming", "bombing"]),
             (N_("Mods"), ["sound", "lang", "sights"])]
 _CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": MatchmakingPage, "roster": RosterPage,
             "statistics": CareerPage, "compare": ComparePage, "lfg": LfgPage, "planner": PlannerPage,
             "farming": FarmPage, "squadron": SquadronPage, "meta": MetaPage, "heatmap": HeatmapPage,
             "bombing": BombingPage, "predictions": PredictPage, "balance": BalancePage,
-            "history": HistoryPage, "changes": ChangesPage, "crates": CratesPage,
+            "history": HistoryPage, "changes": ChangesPage,
             "sound": SoundModsPage, "lang": LocalizationPage, "sights": SightsPage}
 PAGES = [(key, _CLASSES[key]) for _title, keys in SECTIONS for key in keys]
 SECTION_OF = {key: title for title, keys in SECTIONS for key in keys}
