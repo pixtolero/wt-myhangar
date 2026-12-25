@@ -53,10 +53,20 @@ class GrindPage(Page):
         self.build_views()
 
     def build_views(self):
-        """Vue « Chemin » (la page) et vue « Arbre », sans limite de largeur."""
+        """Vue « Chemin » (la page), vue « Aperçu » et vue « Arbre », sans limite de largeur."""
         self.set_child(None)
         self.views = Adw.ViewStack(vexpand=True)
         self.views.add_titled_with_icon(self.page, "path", tr("Path"), "view-list-symbolic")
+
+        # Vue « Aperçu » : coût total de l'arbre tech
+        self.overview_page = Adw.PreferencesPage()
+        self.overview_tiles = Tiles()
+        self.overview_page.add(group(tr("Tree overview"), self.overview_tiles,
+                                      description=tr("Total cost to research every vehicle in this tech tree.")))
+        self.overview_rows = Rows()
+        self.overview_page.add(group(tr("By rank"), self.overview_rows))
+        self.views.add_titled_with_icon(self.overview_page, "overview", tr("Overview"), "view-fullscreen-symbolic")
+        self.views.connect("notify::visible-child", lambda *_: self.refresh_overview())
 
         tree_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         bar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=8, row_spacing=6, max_children_per_line=4,
@@ -103,6 +113,44 @@ class GrindPage(Page):
                                               "not counted.")))
         self.views.add_titled_with_icon(self.compare, "compare", tr("Compare"), "view-dual-symbolic")
         self.views.connect("notify::visible-child", lambda *_: self.refresh_compare())
+
+    def refresh_overview(self):
+        if not self.ctx.data or self.views.get_visible_child_name() != "overview":
+            return
+        data = self.ctx.data
+        nation, branch = self.cfg["nation"], self.cfg["branch"]
+        tree = [v for v in data.tree(nation, branch) if v.kind == "tree" and not v.reserve]
+        owned = self.ctx.state.owned
+
+        total_rp = sum(v.rp for v in tree if v.id not in owned)
+        total_sl = sum(v.sl for v in tree if v.id not in owned)
+        remaining = sum(1 for v in tree if v.id not in owned)
+
+        self.overview_tiles.fill([
+            (tr("vehicles in tree"), str(len(tree))),
+            (tr("still to research"), str(remaining)),
+            (tr("total RP"), fmt(total_rp)),
+            (tr("total Silver Lions"), fmt(total_sl)),
+        ])
+
+        # Répartition par rang
+        by_rank = {}
+        for v in tree:
+            if v.id in owned:
+                continue
+            r = by_rank.setdefault(v.rank, {"count": 0, "rp": 0, "sl": 0})
+            r["count"] += 1
+            r["rp"] += v.rp
+            r["sl"] += v.sl
+        rows = []
+        for rank in sorted(by_rank):
+            r = by_rank[rank]
+            rows.append(action_row(
+                tr("Rank {rank}", rank=ROMAN[rank]),
+                tr("{n} vehicles", n=r["count"]),
+                [fmt(r["rp"]) + " RP", fmt(r["sl"]) + " SL"],
+            ))
+        self.overview_rows.fill(rows, tr("All vehicles in this tree are already owned."))
 
     def set_side(self, side, key, value):
         conf = self.cfg["compare"][side]
@@ -247,6 +295,7 @@ class GrindPage(Page):
             self.earned.set_value(min(self.cfg.get("progress", {}).get(goal.id, 0), goal.rp))
         self.syncing = False
         self.refresh_compare()
+        self.refresh_overview()
 
         self.ticket += 1
         ticket, target, cfg = self.ticket, self.cfg["target"], dict(self.cfg)
