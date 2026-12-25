@@ -5,6 +5,11 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [0.13.2] - 2026-12-25
+
+### Removed
+- Crates: removed the crates simulator tab (used invented probabilities and in-memory history, producing misleading data).
+
 ## [0.13.1] - 2026-12-25
 
 ### Changed

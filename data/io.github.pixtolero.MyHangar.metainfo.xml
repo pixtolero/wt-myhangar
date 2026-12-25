@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.13.2" date="2026-12-25">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.13.2</url>
+      <description>
+        <p>Removed the Crates tab (simulated data was misleading).</p>
+      </description>
+    </release>
     <release version="0.13.1" date="2026-12-25">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.13.1</url>
       <description>
