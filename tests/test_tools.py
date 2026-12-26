@@ -1,3 +1,4 @@
+import datetime as dt
 import unittest
 
 from wt_myhangar.core import career, lfg, penetration
@@ -917,3 +918,53 @@ class AboveSortTest(unittest.TestCase):
                    {"id": 5, "team": 2, "crafts": {}}]                      # rang inconnu : ni compté ni au-dessus
         extra = replays._standing({}, "1", players, players[0])
         self.assertEqual((extra["above"], extra["known"]), (2, 3))
+
+
+class SalesTest(unittest.TestCase):
+    def setUp(self):
+        from wt_myhangar.core import sales
+        self.sales = sales
+        self.catalogue = sales.load_catalogue({"sales": [
+            {"id": "x", "name": "X", "years": {
+                "2024": {"store": "2024-11-27", "offer": "o24"},
+                "2025": {"store": "2025-11-26"},
+                "2026": {"store": "2026-11-25"}}},
+            {"id": "y", "name": "Y", "years": {"2026": {"store": "2026-05-06"}}}]})
+
+    def test_merge_adds_years(self):
+        merged = self.sales.load_catalogue(
+            {"sales": [{"id": "x", "name": "X", "years": {"2025": {"store": "2025-11-26"}}}]},
+            {"sales": [{"id": "x", "name": "X", "years": {"2026": {"store": "2026-11-25"}}}]})
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(set(merged[0]["years"]), {2025, 2026})
+
+    def test_estimate_needs_two_years(self):
+        history = {2026: dt.date(2026, 5, 6)}
+        self.assertIsNone(self.sales.estimate(history, 2027))
+
+    def test_upcoming_estimates_next_year(self):
+        found = self.sales.upcoming(self.catalogue, dt.date(2026, 12, 26))
+        self.assertEqual([s["id"] for s in found], ["x"])
+        x = next(s for s in found if s["id"] == "x")
+        part = x["parts"][0]
+        self.assertEqual(part["expected"].year, 2027)
+        self.assertEqual(part["expected"].weekday(), 2)
+        self.assertLessEqual(part["earliest"], part["expected"])
+        self.assertGreaterEqual(part["latest"], part["expected"])
+
+    def test_starting_soon(self):
+        found = self.sales.upcoming(self.catalogue, dt.date(2026, 12, 26))
+        part = next(s for s in found if s["id"] == "x")["parts"][0]
+        day = part["expected"] - dt.timedelta(days=2)
+        soon = self.sales.starting_soon(self.sales.upcoming(self.catalogue, day), day)
+        self.assertTrue(any(s["id"] == "x" for s, _ in soon))
+        far = part["expected"] - dt.timedelta(days=30)
+        self.assertEqual([s for s, _ in self.sales.starting_soon(self.sales.upcoming(self.catalogue, far), far)
+                          if s["id"] == "x"], [])
+
+    def test_bundled_catalogue(self):
+        import json
+        from wt_myhangar.config import ASSETS_DIR
+        data = json.loads((ASSETS_DIR / "sales.json").read_text())
+        found = self.sales.upcoming(self.sales.load_catalogue(data), dt.date(2026, 12, 26))
+        self.assertGreaterEqual(len(found), 5)

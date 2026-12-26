@@ -3,7 +3,7 @@ import json
 
 from .. import net
 from ..config import ANALYZER_URL, ASSETS_DIR, DATA_DIR, DATAMINE
-from ..core import autoupdate, news, predict
+from ..core import autoupdate, news, predict, sales
 from ..i18n import N_, tr
 from .gi_setup import Gtk
 from .widgets import Combo, Page, Rows, Tiles, action_row, run_async
@@ -18,6 +18,16 @@ def read(path):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+CONFIDENCE = {"known": N_("announced"), "high": N_("high confidence"), "medium": N_("medium confidence"),
+              "low": N_("low confidence")}
+KIND_LABEL = {"game": N_("In-game"), "store": N_("Store")}
+
+
+def sales_catalogue() -> list:
+    """Soldes passées : fichier fourni, complété par `sales.json` de l'utilisateur."""
+    return sales.load_catalogue(read(ASSETS_DIR / "sales.json"), read(DATA_DIR / "sales.json"))
 
 
 def releases() -> list:
@@ -64,6 +74,10 @@ class PredictPage(Page):
         self.tiles, self.updates, self.news = Tiles(), Rows(), Rows()
         self.add(tr("Next update"), self.tiles)
         self.updates_group = self.add(tr("Next major updates"), self.updates)
+        self.sales = Rows()
+        self.add(tr("Next sales"), self.sales,
+                 description=tr("Estimated from the dates of past years (community calendar of sales), not an "
+                                "official announcement: sales are usually announced only a few days ahead."))
         self.tag = Combo(tr("Type"), [("", tr("All"))], "", lambda _k: self.redraw())
         self.news_group = self.add(tr("Latest news and devblogs"), self.tag, self.news)
         self.add(tr("Want more details?"), action_row(
@@ -71,7 +85,32 @@ class PredictPage(Page):
             tr("Another project by the author of My Hangar, for those who want more information from the datamine."),
             Gtk.LinkButton(uri=ANALYZER_URL, label=tr("Open"))))
 
+    def draw_sales(self):
+        today, fmt = dt.date.today(), tr("%d/%m/%Y")
+        rows = []
+        for sale in sales.upcoming(sales_catalogue(), today):
+            lines = []
+            for part in sale["parts"]:
+                label, level = tr(KIND_LABEL[part["kind"]]), tr(CONFIDENCE[part["confidence"]])
+                if part["confidence"] == "known":
+                    lines.append(tr("{label}: {date}", label=label, date=part["expected"].strftime(fmt)) + f" · {level}")
+                elif part["earliest"] == part["latest"]:
+                    lines.append(tr("{label}: around {date}", label=label, date=part["expected"].strftime(fmt))
+                                 + f" · {level}")
+                else:
+                    lines.append(tr("{label}: around {date}, likely {start} – {end}", label=label,
+                                    date=part["expected"].strftime(fmt), start=part["earliest"].strftime(fmt),
+                                    end=part["latest"].strftime(fmt)) + f" · {level}")
+            if sale["offer"]:
+                lines.append(tr("Last offer ({year}): {offer}", year=sale["offer_year"], offer=sale["offer"]))
+            days = (sale["date"] - today).days
+            suffix = Gtk.Label(label=tr("in {n} days", n=days) if days > 1 else tr("tomorrow") if days == 1
+                               else tr("today"), css_classes=["dim-label"])
+            rows.append(action_row(sale["name"], "\n".join(lines), suffix))
+        self.sales.fill(rows, tr("Not enough history to estimate."))
+
     def refresh(self):
+        self.draw_sales()
         if not self.loading and not self.loaded:
             self.loading = True
             for rows in (self.updates, self.news):

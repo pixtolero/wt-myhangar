@@ -81,7 +81,7 @@ already loaded. Your garage and trackers are stored in
 | Meta Rating | Score out of 100 against vehicles within BR ± 1.0 |
 | BR HeatMap | Nation strength by BR bracket |
 | Bombing Calculator | Bombs per base and loadouts per aircraft |
-| Predictions | Release windows for the 5 major updates per year, official news |
+| Predictions | Release windows for the 5 major updates per year, estimated dates of the next sales, official news |
 
 The Arcade / Realistic / Simulator selector at the top applies to the calculations.
 
@@ -185,6 +185,7 @@ or `Fatal Python error`).
 | [WT META Center](https://github.com/Ultra119/WTMETACenter) (Ultra119) | monthly statistics for Meta Rating | [AGPL-3.0](https://github.com/Ultra119/WTMETACenter?tab=AGPL-3.0-1-ov-file) |
 | [wt-data-project.data](https://github.com/ControlNet/wt-data-project.data) (ControlNet) | daily Thunderskill statistics for BR HeatMap (ground and air) | [AGPL-3.0](https://github.com/ControlNet/wt-data-project.data/blob/master/LICENSE) |
 | [War Thunder Vehicles API](https://github.com/Sgambe33/WarThunder-Vehicles-API) | thumbnails | code GPL-3.0; images are Gaijin's property |
+| [Calendar of sales by gszabi99 and r/Warthunder](https://www.reddit.com/r/Warthunder/comments/1sztsow/war_thunder_calendar_of_sales_2026/) | past sale dates and offers (Predictions, "Next sales"), file `assets/sales.json` | licence not stated |
 | [WT spreadsheet by gszabi99 – Updates](https://docs.google.com/spreadsheets/d/1tLfjD1qd828sre0NWrgO5snCdnZOvCyF4cRG2AQ6EGo) | update release dates (Predictions windows), file `assets/updates.json` | licence not stated |
 | [warthunder.com](https://warthunder.com/en/news/) | official news (title, date, link), file `assets/news.json` | Gaijin content |
 

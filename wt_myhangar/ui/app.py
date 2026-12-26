@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import APP_ID, __version__, gamedata, i18n, net, replays, stats
 from ..config import RELEASES_API
-from ..core import alerts, appupdate, backup, brchanges, history, meta, predict, recap
+from ..core import alerts, appupdate, backup, brchanges, history, meta, predict, recap, sales
 from ..i18n import N_, tr
 from ..state import State
 from .. import autostart
@@ -29,7 +29,7 @@ from .matchmaking_page import MatchmakingPage
 from .meta_page import MetaPage
 from .planner_page import PlannerPage
 from .roster_page import RosterPage
-from .predict_page import PredictPage, load as load_news
+from .predict_page import PredictPage, load as load_news, sales_catalogue
 from .squadron_page import SquadronPage
 from .widgets import Combo, action_row, run_async, switch
 
@@ -391,11 +391,34 @@ class Window(Adw.ApplicationWindow):
 
     def first_recap_check(self):
         self.check_recap()
+        self.check_sales()
         return False
 
     def periodic_recap_check(self):
         self.check_recap()
+        self.check_sales()
         return True
+
+    def check_sales(self):
+        """Notifie, une seule fois, qu'une solde est attendue dans les 3 prochains jours (estimation)."""
+        state, today = self.ctx.state, dt.date.today()
+        if not state["sale_alerts"] or not state["notify"]:
+            return
+        seen = list(state["sales_seen"])
+        for sale, part in sales.starting_soon(sales.upcoming(sales_catalogue(), today), today):
+            key = f"{sale['id']}|{part['kind']}|{part['expected'].year}"
+            if key in seen:
+                continue
+            seen.append(key)
+            note = Gio.Notification.new(tr("A sale may start soon"))
+            fmt = tr("%d/%m/%Y")
+            note.set_body(tr("{name}: expected around {date} (an estimate, not an official announcement)",
+                             name=sale["name"], date=part["expected"].strftime(fmt)))
+            note.set_icon(Gio.ThemedIcon.new(APP_ID))
+            note.set_default_action("app.show-predictions")
+            self.get_application().send_notification(f"sale-{key}", note)
+        if seen != state["sales_seen"]:
+            state["sales_seen"] = seen[-40:]
 
     def check_recap(self, manual=False, say=None):
         """Récapitulatif des 7 derniers jours : une fois par semaine, le dimanche (ou sur demande)."""
@@ -842,6 +865,9 @@ class Application(Adw.Application):
                            tr("On Sundays, a summary of your last 7 days: battles, win rate, most played map, RP logged"))
         recap_row.add_suffix(recap_button)
         alerts_group.add(recap_row)
+        alerts_group.add(switch(tr("Sale reminders"), state["sale_alerts"],
+                                lambda value: state.__setitem__("sale_alerts", value),
+                                tr("A notification three days before a sale expected from the calendar of past years")))
 
         updates = Adw.PreferencesGroup(title=tr("Updates"))
         updates.add(switch(tr("Check for application updates"), state["check_updates"],

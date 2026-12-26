@@ -5,6 +5,16 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Predictions: a "Next sales" group estimates when the recurring sales (Victory in Europe Day, D-Day bundles,
+  Summer, Anniversary, Thanksgiving / Black Friday, New Year) will start, in game and in the store, with a range
+  and a confidence level, and shows the last offer. Estimates come from the dates of past years
+  (community calendar of sales), not from an official announcement; add your own `sales.json` in the data
+  folder to complete it.
+- Reminder notification three days before an expected sale (preference "Sale reminders").
+
 ## [0.13.3] - 2026-12-26
 
 ### Changed

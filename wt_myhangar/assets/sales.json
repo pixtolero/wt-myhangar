@@ -1,0 +1,198 @@
+{
+ "source": "Community calendar of sales 2026 (r/Warthunder), data by gszabi99 and players; not official",
+ "sales": [
+  {
+   "id": "ve-day",
+   "name": "Victory in Europe Day",
+   "season": "Early May",
+   "years": {
+    "2021": {
+     "store": "2021-05-07"
+    },
+    "2022": {
+     "store": "2022-05-06"
+    },
+    "2023": {
+     "game": "2023-04-28",
+     "store": "2023-05-05",
+     "offer": "30% off in-game, 30-50% off in store, 50% premium time"
+    },
+    "2024": {
+     "game": "2024-04-26",
+     "store": "2024-05-06",
+     "offer": "30% off in-game, 30-50% off in store, 50% premium time"
+    },
+    "2025": {
+     "game": "2025-04-30",
+     "store": "2025-05-07",
+     "offer": "30% off in-game, 50% premium time, store offers"
+    },
+    "2026": {
+     "game": "2026-04-30",
+     "store": "2026-05-07",
+     "offer": "30% off in-game, 50% premium time, store offers"
+    }
+   }
+  },
+  {
+   "id": "d-day",
+   "name": "D-Day bundles",
+   "season": "Early June",
+   "years": {
+    "2021": {
+     "store": "2021-06-04"
+    },
+    "2022": {
+     "store": "2022-06-03",
+     "offer": "50% off a single pre-made WW2 bundle"
+    },
+    "2023": {
+     "store": "2023-06-06",
+     "offer": "No discounts, only rare WW2 vehicles back for a short time"
+    },
+    "2024": {
+     "store": "2024-06-06",
+     "offer": "40% off pre-made WW2 bundles, 50% off HMS Belfast"
+    },
+    "2025": {
+     "store": "2025-06-06",
+     "offer": "30-50% off pre-made WW2 bundles, 50% off HMS Belfast"
+    },
+    "2026": {
+     "store": "2026-06-05",
+     "offer": "30-50% off pre-made WW2 bundles, 50% off HMS Belfast and USS Arkansas"
+    }
+   }
+  },
+  {
+   "id": "summer",
+   "name": "Summer sale",
+   "season": "Late June",
+   "years": {
+    "2021": {
+     "store": "2021-06-23",
+     "offer": "30-50% off in store only"
+    },
+    "2022": {
+     "store": "2022-06-22",
+     "offer": "50% off in store, some vehicles only"
+    },
+    "2023": {
+     "store": "2023-06-27",
+     "offer": "50% off in store, some vehicles only"
+    },
+    "2024": {
+     "store": "2024-06-26",
+     "offer": "50% off in store, some vehicles only"
+    },
+    "2025": {
+     "store": "2025-06-26",
+     "offer": "50% off in store, some vehicles only, store offers"
+    },
+    "2026": {
+     "store": "2026-06-25",
+     "offer": "50% off in store, some vehicles only, store offers"
+    }
+   }
+  },
+  {
+   "id": "anniversary",
+   "name": "Anniversary sale",
+   "season": "Late October",
+   "years": {
+    "2021": {
+     "store": "2021-11-08",
+     "offer": "50% off pre-made bundles, 30-50% off store packs"
+    },
+    "2022": {
+     "game": "2022-10-31",
+     "store": "2022-11-07",
+     "offer": "50% off everything"
+    },
+    "2023": {
+     "game": "2023-11-01",
+     "store": "2023-11-06",
+     "offer": "50% off in-game, select store offers"
+    },
+    "2024": {
+     "game": "2024-10-23",
+     "store": "2024-10-29",
+     "offer": "50% off in-game, store offers"
+    },
+    "2025": {
+     "game": "2025-10-24",
+     "store": "2025-10-29",
+     "offer": "50% off in-game, store offers"
+    },
+    "2026": {
+     "game": "2026-10-23",
+     "store": "2026-10-28",
+     "offer": "50% off in-game, store offers"
+    }
+   }
+  },
+  {
+   "id": "thanksgiving",
+   "name": "Thanksgiving / Black Friday sale",
+   "season": "Late November",
+   "years": {
+    "2021": {
+     "store": "2021-11-24",
+     "offer": "50% off the Ka-50, M18 Black Cat, Black Prince, P-61 bundle"
+    },
+    "2022": {
+     "store": "2022-11-22",
+     "offer": "50% off the Ka-50, M18 Black Cat, Black Prince, P-61 bundle"
+    },
+    "2023": {
+     "store": "2023-11-21",
+     "offer": "50% off Black Prince and P-61 only"
+    },
+    "2024": {
+     "store": "2024-11-27",
+     "offer": "50% off the Black Prince, P-61, Ka-50, M18 Black Cat bundle"
+    },
+    "2025": {
+     "store": "2025-11-28",
+     "offer": "50% off the Black Prince, P-61, Ka-50, M18 Black Cat bundle"
+    }
+   }
+  },
+  {
+   "id": "new-year",
+   "name": "New Year sale",
+   "season": "Late December",
+   "years": {
+    "2021": {
+     "game": "2021-12-22",
+     "store": "2021-12-27"
+    },
+    "2022": {
+     "game": "2022-12-22",
+     "store": "2022-12-29",
+     "offer": "50% off everything (25% for one pack, 50% for two or more)"
+    },
+    "2023": {
+     "game": "2023-12-20",
+     "store": "2023-12-26",
+     "offer": "50% off everything"
+    },
+    "2024": {
+     "game": "2024-12-19",
+     "store": "2024-12-26",
+     "offer": "50% off in-game, store offers"
+    },
+    "2025": {
+     "game": "2025-12-18",
+     "store": "2025-12-24",
+     "offer": "50% off in-game, store offers"
+    },
+    "2026": {
+     "game": "2026-12-17",
+     "store": "2026-12-23",
+     "offer": "50% off in-game, store offers"
+    }
+   }
+  }
+ ]
+}
