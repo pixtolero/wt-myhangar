@@ -58,6 +58,7 @@ class Context:
         self.data = None
         self.replays = None              # (dossier, résultat de l'analyse)
         self.replay_generation = 0
+        replays.remove_stale_caches()
         if not self.state["save_squadmates"]:
             replays.purge_squadmates()
         self.stats, self.stats_month, self.scores = {}, "", {}

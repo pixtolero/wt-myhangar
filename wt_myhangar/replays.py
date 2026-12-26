@@ -309,6 +309,23 @@ def _strip_squadmates(value):
     return value
 
 
+def remove_stale_caches() -> None:
+    """Supprime les caches d'analyse des versions précédentes : ils ne sont plus lus, mais peuvent encore contenir
+    des identités de coéquipiers enregistrées avant que cette option existe."""
+    keep = {_cache_path(False).name, _cache_path(True).name}
+    with _CACHE_LOCK:
+        try:
+            paths = list(CACHE_DIR.glob("replays-*.json"))
+        except OSError:
+            return
+        for path in paths:
+            if path.name not in keep:
+                try:
+                    path.unlink()
+                except OSError:
+                    continue
+
+
 def purge_squadmates() -> None:
     """Supprime les identités des coéquipiers des caches et invalide les scans en cours."""
     global _PRIVACY_GENERATION

@@ -139,6 +139,16 @@ class ReplayTest(unittest.TestCase):
         replays.purge_squadmates()
         self.assertFalse(private_path.exists())
 
+    def test_stale_caches_are_removed_even_when_squadmates_are_kept(self):
+        self.write("a.wrpl", replay(7, ["germ_a"]))
+        replays.scan(self.folder.name, include_squadmates=True)
+        stale = [replays.CACHE_DIR / f"replays-{n}.json" for n in (8, 9)]
+        for path in stale:
+            path.write_text(json.dumps({"x": {"battle": {"mates": [["8", "Alice"]]}}}), encoding="utf-8")
+        replays.remove_stale_caches()
+        self.assertFalse(any(path.exists() for path in stale))
+        self.assertTrue(replays._cache_path(True).exists())               # le cache courant est conservé
+
     def test_scan_rebuilds_bad_cache_and_prunes_deleted_files(self):
         path = Path(self.folder.name) / "a.wrpl"
         self.write("a.wrpl", replay(7, ["germ_a"]))

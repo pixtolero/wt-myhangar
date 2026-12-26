@@ -5,6 +5,12 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Changed
+- Replays: caches left by older versions (which could hold squadmate names saved before the option existed) are
+  now deleted at startup, also when the squadmates option is on.
+
 ## [0.13.2] - 2026-12-25
 
 ### Removed
