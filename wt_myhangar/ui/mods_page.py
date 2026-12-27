@@ -2,7 +2,9 @@ import json
 
 from .. import net
 from ..config import ASSETS_DIR, DATA_DIR
-from ..core import gamemods, langinstall
+from pathlib import Path
+
+from ..core import gamemods, langinstall, modsource, packs
 from ..i18n import N_, tr
 from .gi_setup import Adw, Gdk, Gtk
 from .widgets import Combo, Page, Rows, action_row, run_async, select_folder, switch
@@ -30,7 +32,8 @@ class ModsPage(Page):
     folder_parts = ()               # dossier du jeu où l'on place les fichiers du mod
     needs_game_data = False
     uses_mode = False           # les mods valent pour tous les modes de jeu
-    installable = False             # les mods du catalogue qui ont un dépôt GitHub s'installent depuis la page
+    installable = False             # les mods du catalogue qui ont un dépôt GitHub ou un post WT Live s'installent ici
+    exts = ()                       # extensions des fichiers d'un pack (plusieurs packs à la fois) ; vide : mod de langue
     switch_label = intro = mods_intro = ""
     msg_on = msg_off = msg_unset = msg_no_folder = msg_folder = toast_on = toast_off = ""
 
@@ -79,20 +82,19 @@ class ModsPage(Page):
             self.check_releases()
 
     def check_releases(self):
-        """Interroge GitHub (cache d'une heure) pour les mods qui ont un dépôt ; ne redessine que la liste."""
+        """Interroge GitHub ou WT Live (cache d'une heure) pour les mods installables ; ne redessine que la liste."""
         if self.checking:
             return
         self.checking = True
-        repos = {m["id"]: (m["github"], m["asset"], m["prerelease"]) for m in self.catalogue() if m["github"]}
+        mods = [m for m in self.catalogue() if modsource.available(m)]
 
         def work():
             found = {}
-            for mod_id, (repo, asset, pre) in repos.items():
+            for mod in mods:
                 try:
-                    found[mod_id] = langinstall.pick_release(net.fetch_json(langinstall.releases_url(repo), net.HOUR),
-                                                             asset, pre)
+                    found[mod["id"]] = modsource.latest(mod)
                 except (net.Unavailable, ValueError):
-                    found[mod_id] = None
+                    found[mod["id"]] = None
             return found
 
         def done(found):
@@ -100,6 +102,24 @@ class ModsPage(Page):
             self.redraw()
 
         run_async(work, done, lambda _e: setattr(self, "checking", False))
+
+    def manifest_of(self, mod):
+        """Ce que l'application a installé pour ce mod (manifeste), ou None."""
+        if not self.folder:
+            return None
+        if self.exts:
+            return packs.read(self.store(), mod["id"])
+        manifest = langinstall.read_manifest(self.folder)
+        return manifest if manifest and manifest["mod"] == mod["id"] else None
+
+    def store(self) -> Path:
+        return DATA_DIR / "pack-installs" / self.kind
+
+    def backups(self) -> Path:
+        return DATA_DIR / ("pack-backups" if self.exts else "lang-backups")
+
+    def target(self) -> Path:
+        return Path(self.folder).joinpath(*self.folder_parts)
 
     def redraw(self):
         text = self.text() if self.folder else ""
@@ -143,7 +163,6 @@ class ModsPage(Page):
     def draw_mods(self, text, can_write):
         rows = []
         catalogue = self.catalogue()
-        manifest = langinstall.read_manifest(self.folder) if self.installable and self.folder else None
         found = sorted({t for mod in catalogue for t in mod["tags"]})
         self.tag.set_items([("", tr("All")), *[(t, tag_label(t)) for t in found]], self.tag.key)
         self.tag.set_visible(bool(found))
@@ -168,9 +187,10 @@ class ModsPage(Page):
                                    sensitive=bool(todo) and can_write, css_classes=["suggested-action"])
                 apply.connect("clicked", lambda _b, w=wanted: self.write(w, tr("Settings applied. Restart the game.")))
                 buttons.append(apply)
-            if self.installable and mod["github"]:
-                parts.append(self.release_line(mod, manifest))
-                buttons += self.install_buttons(mod, manifest, can_write)
+            if self.installable and modsource.available(mod):
+                mine = self.manifest_of(mod)
+                parts.append(self.release_line(mod, mine))
+                buttons += self.install_buttons(mod, mine, can_write)
             row = action_row(mod["name"], "\n".join(p for p in parts if p), buttons)
             if mod["warning"]:
                 row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
@@ -178,14 +198,14 @@ class ModsPage(Page):
         self.mods.fill(rows, tr("No mod listed."))
 
 
-    def release_line(self, mod, manifest) -> str:
+    def release_line(self, mod, mine) -> str:
         release = self.latest.get(mod["id"])
-        mine = manifest if manifest and manifest["mod"] == mod["id"] else None
         lines = []
         if mine:
-            lines.append(tr("Installed: {version}", version=mine.get("version", "?")))
+            lines.append(tr("Installed: {version}", version=mine.get("version") or "?"))
         if release:
-            lines.append(tr("Latest: {version} ({date})", version=release["version"], date=release["date"] or "?"))
+            lines.append(tr("Latest: {version} ({date})", version=release["version"] or release["date"] or "?",
+                            date=release["date"] or "?"))
         elif mod["id"] in self.latest:
             lines.append(tr("The latest version could not be checked."))
         elif self.checking:
@@ -194,9 +214,8 @@ class ModsPage(Page):
             lines.append(tr("An update is available."))
         return " · ".join(lines)
 
-    def install_buttons(self, mod, manifest, can_write) -> list:
+    def install_buttons(self, mod, mine, can_write) -> list:
         release = self.latest.get(mod["id"])
-        mine = manifest if manifest and manifest["mod"] == mod["id"] else None
         ready = can_write and not self.working and bool(self.folder)
         buttons = []
         state = langinstall.state_of(mine, release)
@@ -205,13 +224,13 @@ class ModsPage(Page):
             button = Gtk.Button(label=label, sensitive=ready and bool(release), css_classes=["suggested-action"])
             button.connect("clicked", lambda _b, m=mod, r=release, up=state == "update": self.install(m, r, not up))
             buttons.append(button)
-        if mine and release:
+        if mine and release and not self.exts:
             more = Gtk.Button(label=tr("Packages…"), sensitive=ready)
             more.connect("clicked", lambda _b, m=mod, r=release: self.install(m, r))
             buttons.append(more)
         if mine:
             remove = Gtk.Button(label=tr("Uninstall"), sensitive=ready, css_classes=["destructive-action"])
-            remove.connect("clicked", lambda _b: self.uninstall())
+            remove.connect("clicked", lambda _b, m=mod: self.uninstall(m))
             buttons.append(remove)
         return buttons
 
@@ -220,14 +239,14 @@ class ModsPage(Page):
         déjà installé (mise à jour), puis installe."""
         if not release or self.working:
             return
-        manifest = langinstall.read_manifest(self.folder)
-        previous = list(manifest.get("packages", [])) if manifest and manifest["mod"] == mod["id"] else []
+        manifest = self.manifest_of(mod)
+        previous = list(manifest.get("packages", [])) if manifest and not self.exts else []
         self.working = True
         self.redraw()
 
         def work():
             data = net.fetch(release["url"], max_age=net.DAY, timeout=120)
-            return data, langinstall.packages(data)
+            return data, ([] if self.exts else langinstall.packages(data))
 
         def done(result):
             data, names = result
@@ -241,15 +260,19 @@ class ModsPage(Page):
         run_async(work, done, self.install_failed)
 
     def commit(self, mod, release, data, chosen):
-        folder, backups = self.folder, DATA_DIR / "lang-backups"
+        folder, backups = self.folder, self.backups()
         self.working = True
         self.redraw()
 
         def work():
-            langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"], chosen)
-            if not gamemods.enabled(gamemods_text(folder), self.block, self.key):
+            if self.exts:
+                made = packs.install(self.target(), data, mod["id"], release["version"] or release["date"], backups,
+                                     self.store(), self.exts, mod["folder"], release["key"])
+            else:
+                made = langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"], chosen)
+            if self.key and not gamemods.enabled(gamemods_text(folder), self.block, self.key):
                 gamemods.apply(folder, {self.key: True}, self.block)
-            return len(langinstall.read_manifest(folder)["files"])
+            return len(made["files"])
 
         def done(count):
             self.working = False
@@ -313,14 +336,16 @@ class ModsPage(Page):
         go.connect("clicked", accept)
         dialog.present(self.get_root())
 
-    def uninstall(self):
+    def uninstall(self, mod):
         if self.working or not self.folder:
             return
-        folder, backups = self.folder, DATA_DIR / "lang-backups"
+        folder, backups = self.folder, self.backups()
         self.working = True
         self.redraw()
 
         def work():
+            if self.exts:
+                return packs.uninstall(self.target(), mod["id"], backups, self.store())
             return langinstall.uninstall(folder, backups)
 
         def done(result):
@@ -336,7 +361,11 @@ class ModsPage(Page):
 
     def install_failed(self, error):
         self.working = False
-        if isinstance(error, net.Unavailable):
+        if isinstance(error, packs.Conflict):
+            names = {m["id"]: m["name"] for m in self.catalogue()}
+            self.toast(tr("It would overwrite files of {mods}: uninstall them first.",
+                          mods=", ".join(names.get(i, i) for i in sorted(set(error.files.values())))))
+        elif isinstance(error, net.Unavailable):
             self.toast(tr("Could not download the mod."))
         elif isinstance(error, RuntimeError):
             self.toast(tr("Close War Thunder first: it rewrites config.blk when it closes."))
@@ -359,11 +388,13 @@ class SoundModsPage(ModsPage):
     title = N_("Sound Mods")
     icon = "audio-speakers-symbolic"
     kind, block, key = "sound", gamemods.SOUND, gamemods.MOD_KEY
+    installable, exts = True, (".bank",)
     folder_parts = gamemods.MOD_FOLDER
     switch_label = N_("Enable sound mods")
     intro = N_("Sets enable_mod in the sound block of the game's config.blk. Close the game first: it rewrites that "
                "file when it closes. A copy of the file is kept next to it before each change.")
-    mods_intro = N_("Download a mod from its page and extract it into the sound/mod folder of the game. "
+    mods_intro = N_("Install, update or uninstall a pack from here (several can be installed together; one that "
+                    "would overwrite another's files is refused), or extract it into the sound/mod folder by hand. "
                     "Check that you trust the source: mods are not supported by Gaijin.")
     msg_on = N_("Sound mods are enabled in config.blk.")
     msg_off = N_("Sound mods are disabled in config.blk.")

@@ -1142,3 +1142,99 @@ class LangPackagesTest(_LangBase):
         mod = next(m for m in self.gm.load_catalogue(data, None, "lang") if m["id"] == "wthlm")
         self.assertIn("Package_Mandarin", mod["requires"]["Package_Full_Mandarin"])
         self.assertEqual(self.gm.requires("bad"), {})
+
+
+class PacksTest(_LangBase):
+    def setUp(self):
+        super().setUp()
+        from wt_myhangar.core import packs
+        self.packs = packs
+        self.target = self.game / "sound" / "mod"
+        self.store = self.Path(self.tmp.name) / "store"
+
+    def put(self, mod, files, **kw):
+        return self.packs.install(self.target, self.zip(files), mod, "1", self.backups, self.store, (".bank",), **kw)
+
+    def test_two_packs_install_and_uninstall_separately(self):
+        self.put("a", {"Pack A/sound/mod/x.bank": "x", "Pack A/sound/mod/y.bank": "y", "Pack A/readme.txt": "r"})
+        self.put("b", {"z.bank": "z"})
+        self.assertEqual(sorted(p.name for p in self.target.iterdir()), ["x.bank", "y.bank", "z.bank"])
+        self.assertEqual(sorted(self.packs.read_all(self.store)), ["a", "b"])
+        self.assertEqual(self.packs.uninstall(self.target, "a", self.backups, self.store),
+                         {"removed": 2, "kept": 0, "restored": 0})
+        self.assertEqual([p.name for p in self.target.iterdir()], ["z.bank"])
+        self.assertIsNone(self.packs.read(self.store, "a"))
+
+    def test_conflict_between_packs_is_refused(self):
+        self.put("a", {"x.bank": "x"})
+        with self.assertRaises(self.packs.Conflict) as caught:
+            self.put("b", {"x.bank": "other", "w.bank": "w"})
+        self.assertEqual(caught.exception.files, {"x.bank": "a"})
+        self.assertEqual((self.target / "x.bank").read_text(), "x")
+        self.assertFalse((self.target / "w.bank").exists())
+        self.assertIsNone(self.packs.read(self.store, "b"))
+
+    def test_reinstall_same_pack_and_original_restored(self):
+        self.target.mkdir(parents=True)
+        (self.target / "x.bank").write_text("mine")
+        self.put("a", {"x.bank": "v1"})
+        self.put("a", {"x.bank": "v2", "n.bank": "n"})
+        self.assertEqual((self.target / "x.bank").read_text(), "v2")
+        self.packs.uninstall(self.target, "a", self.backups, self.store)
+        self.assertEqual((self.target / "x.bank").read_text(), "mine")
+        self.assertFalse((self.target / "n.bank").exists())
+
+    def test_ambiguous_archive_and_folder_choice(self):
+        files = {"Option A/a.bank": "a", "Option B/b.bank": "b"}
+        with self.assertRaises(ValueError):
+            self.put("a", files)
+        self.put("a", files, folder="Option B")
+        self.assertEqual([p.name for p in self.target.iterdir()], ["b.bank"])
+
+    def test_unsafe_and_running(self):
+        with self.assertRaises(ValueError):
+            self.put("a", {"x.bank": "x", "../evil.bank": "e"})
+        self.assertFalse(self.target.exists() and any(self.target.iterdir()))
+        self.gm.game_running = lambda: True
+        with self.assertRaises(RuntimeError):
+            self.put("a", {"x.bank": "x"})
+
+
+class WtLiveTest(unittest.TestCase):
+    def test_versions_and_dates(self):
+        from wt_myhangar.core import wtlive
+        self.assertEqual(wtlive.find_version("OPEX_v2.3.zip", ""), "2.3")
+        self.assertEqual(wtlive.find_version("OPEX-2.3.1.zip", ""), "2.3.1")
+        self.assertEqual(wtlive.find_version("x.zip", "Version: 4.0 beta"), "4.0")
+        self.assertEqual(wtlive.find_version("x.zip", "nothing here"), "")
+        self.assertEqual(wtlive.find_date("Updated 17 September, 2026"), dt.date(2026, 9, 17))
+        self.assertEqual(wtlive.find_date("on 2026-02-03"), dt.date(2026, 2, 3))
+        self.assertIsNone(wtlive.find_date("31 Smarch 2026"))
+        self.assertEqual(wtlive.post_id("https://live.warthunder.com/post/1118327/en/"), "1118327")
+        self.assertIsNone(wtlive.post_id("https://example.com/post/12/"))
+
+    def test_release_from_post(self):
+        from wt_myhangar.core import wtlive
+        post = {"created": "2026-09-01T10:00:00", "description": "<p>Version 2.3 &amp; more - 17 September, 2026</p>",
+                "file": {"name": "OPEX_v2.3.zip", "link": "/dl/abcd1234/", "size": "5000"},
+                "author": {"nickname": "someone"}}
+        found = wtlive.release(post)
+        self.assertEqual((found["key"], found["version"], found["date"], found["size"], found["author"]),
+                         ("abcd1234", "2.3", "2026-09-17", 5000, "someone"))
+        self.assertEqual(found["url"], "https://live.warthunder.com/dl/abcd1234/")
+        self.assertIn("&", found["text"])
+        for bad in (None, {}, {"file": {}}, {"file": {"link": "https://evil.example/dl/abcd1234/"}},
+                    {"file": {"link": "/dl/../x/"}}, {"file": {"link": 3}}):
+            self.assertIsNone(wtlive.release(bad))
+
+    def test_latest_with_wrapped_or_plain_answer(self):
+        from wt_myhangar.core import wtlive
+        post = {"file": {"name": "a.zip", "link": "/dl/hhhh1111/"}, "description": "v1.0"}
+        seen = []
+        fetch = lambda url, fields: (seen.append((url, fields)), {"data": post})[1]
+        self.assertEqual(wtlive.latest("123", fetch)["version"], "1.0")
+        self.assertEqual(seen[0][1], {"lang_group": "123", "language": "en"})
+        self.assertEqual(wtlive.latest("123", lambda u, f: post)["key"], "hhhh1111")
+        self.assertIsNone(wtlive.latest("123", lambda u, f: []))
+        with self.assertRaises(ValueError):
+            wtlive.latest("12/../3", fetch)

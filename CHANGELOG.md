@@ -11,6 +11,12 @@ All notable changes to My Hangar are listed here. The format follows
 - Localization: SCAM (duhchuy) and War Thunder Historical Accuracy Tweaks join the recommended mods, installable
   from the app like the others. A mod of `mods.json` can set `"prerelease": true` to be offered from GitHub
   pre-releases (WTHAT only publishes betas).
+- Sound Mods: install, update and uninstall the recommended packs straight from their WT Live post (file, version
+  and date read from WT Live, whose API is unofficial: any failure is shown as "could not be checked" and nothing
+  else is affected). Several packs can be installed together; one that would overwrite the files of another is
+  refused before anything is written, each pack has its own manifest in the data folder, and uninstalling removes
+  exactly its files and puts back the ones it replaced. `enable_mod` is switched on at the first install. A
+  notification announces an update of an installed pack (same preference as for localization mods).
 
 ## [0.14.1] - 2026-12-27
 

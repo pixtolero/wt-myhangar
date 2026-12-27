@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from .config import CACHE_DIR
@@ -49,6 +50,33 @@ def fetch(url: str, max_age: float = DAY, timeout: float = 60) -> bytes:
         raise Unavailable(f"{url} : {error}") from error
     atomic_write(path, data)
     return data
+
+
+def post_json(url: str, fields: dict, max_age: float = HOUR, timeout: float = 12):
+    """Réponse JSON d'un POST « formulaire » (cache d'une heure par défaut). Unavailable si le service ne répond pas
+    ou ne renvoie pas du JSON."""
+    path = CACHE_DIR / "http" / hashlib.sha1((url + json.dumps(fields, sort_keys=True)).encode()).hexdigest()
+    if path.exists() and time.time() - path.stat().st_mtime < max_age:
+        try:
+            return json.loads(path.read_bytes())
+        except ValueError:
+            pass
+    body = urllib.parse.urlencode(fields).encode()
+    try:
+        request = urllib.request.Request(url, data=body, headers={
+            "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = read_response(response, 8 * 1024 * 1024)
+        result = json.loads(data)
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        if path.exists():
+            try:
+                return json.loads(path.read_bytes())
+            except ValueError:
+                pass
+        raise Unavailable(f"{url} : {error}") from error
+    atomic_write(path, data)
+    return result
 
 
 def fetch_json(url: str, max_age: float = DAY):

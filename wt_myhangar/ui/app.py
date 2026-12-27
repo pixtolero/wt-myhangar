@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import APP_ID, __version__, gamedata, i18n, net, replays, stats
 from ..config import ASSETS_DIR, DATA_DIR, RELEASES_API
-from ..core import alerts, appupdate, backup, brchanges, gamemods, history, langinstall, meta, predict, recap, sales
+from ..core import alerts, appupdate, backup, brchanges, gamemods, history, langinstall, meta, modsource, packs, predict, recap, sales
 from ..i18n import N_, tr
 from ..state import State
 from .. import autostart
@@ -402,32 +402,50 @@ class Window(Adw.ApplicationWindow):
         return True
 
     def check_mod_updates(self):
-        """Notifie, une fois par version, qu'une mise à jour existe pour le mod de langue installé."""
+        """Notifie, une fois par version, qu'une mise à jour existe pour un mod installé (langue ou son)."""
         state = self.ctx.state
         if not state["mod_alerts"] or not state["notify"]:
             return
         folder = gamemods.find_game(state["game_dir"])
-        manifest = langinstall.read_manifest(folder) if folder else None
-        mod = next((m for m in gamemods.load_catalogue(read_json(ASSETS_DIR / "mods.json"),
-                                                       read_json(DATA_DIR / "mods.json"), "lang")
-                    if manifest and m["id"] == manifest["mod"] and m["github"]), None)
-        if not mod:
+        if not folder:
+            return
+        catalogue = {kind: {m["id"]: m for m in gamemods.load_catalogue(
+            read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"), kind)} for kind in ("lang", "sound")}
+        installed = []
+        manifest = langinstall.read_manifest(folder)
+        if manifest and manifest["mod"] in catalogue["lang"]:
+            installed.append((catalogue["lang"][manifest["mod"]], manifest))
+        for mod_id, made in packs.read_all(DATA_DIR / "pack-installs" / "sound").items():
+            if mod_id in catalogue["sound"]:
+                installed.append((catalogue["sound"][mod_id], made))
+        installed = [(m, x) for m, x in installed if modsource.available(m)]
+        if not installed:
             return
 
         def work():
-            return langinstall.pick_release(net.fetch_json(langinstall.releases_url(mod["github"]), net.HOUR),
-                                            mod["asset"], mod["prerelease"])
+            found = []
+            for mod, made in installed:
+                try:
+                    found.append((mod, made, modsource.latest(mod)))
+                except (net.Unavailable, ValueError):
+                    pass
+            return found
 
-        def done(release):
-            key = f"{mod['id']}|{release['version']}" if release else ""
-            if not release or key in state["mods_seen"] or langinstall.state_of(manifest, release) != "update":
-                return
-            state["mods_seen"] = (list(state["mods_seen"]) + [key])[-40:]
-            note = Gio.Notification.new(tr("Mod update available"))
-            note.set_body(tr("{name}: version {version} is available.", name=mod["name"], version=release["version"]))
-            note.set_icon(Gio.ThemedIcon.new(APP_ID))
-            note.set_default_action("app.show-localization")
-            self.get_application().send_notification(f"mod-{key}", note)
+        def done(found):
+            for mod, made, release in found:
+                if not release or langinstall.state_of(made, release) != "update":
+                    continue
+                key = f"{mod['id']}|{release['key'] or release['version']}"
+                if key in state["mods_seen"]:
+                    continue
+                state["mods_seen"] = (list(state["mods_seen"]) + [key])[-40:]
+                note = Gio.Notification.new(tr("Mod update available"))
+                note.set_body(tr("{name}: version {version} is available.", name=mod["name"],
+                                 version=release["version"] or release["date"]))
+                note.set_icon(Gio.ThemedIcon.new(APP_ID))
+                note.set_default_action("app.show-localization" if mod["id"] in catalogue["lang"]
+                                        else "app.show-sound")
+                self.get_application().send_notification(f"mod-{key}", note)
 
         run_async(work, done, lambda _e: None)
 
@@ -682,6 +700,7 @@ class Application(Adw.Application):
                                        ("show-predictions", self.show_predictions, []),
                                        ("show-history", self.show_history, []),
                                        ("show-localization", self.show_localization, []),
+                                       ("show-sound", self.show_sound, []),
                                        ("check-updates", self.check_updates, []),
                                        ("open-release", self.open_release, []),
                                        ("export-data", self.export_data, []),
@@ -758,6 +777,12 @@ class Application(Adw.Application):
         window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
         if window:
             window.show("predictions")
+            window.present()
+
+    def show_sound(self, *_):
+        window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        if window:
+            window.show("sound")
             window.present()
 
     def show_localization(self, *_):

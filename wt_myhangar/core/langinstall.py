@@ -67,6 +67,8 @@ def state_of(manifest, release) -> str:
         return "none"
     if not release:
         return "current"
+    if manifest.get("key") and release.get("key"):          # WT Live : le fichier a-t-il été remplacé ?
+        return "current" if manifest["key"] == release["key"] else "update"
     old, new = str(manifest.get("version", "")), release["version"]
     if old == new:
         return "current"
@@ -253,9 +255,11 @@ def _prune(root: Path, start: Path) -> None:
         start = start.parent
 
 
-def _undo(folder: str, manifest: dict, backup: Path) -> dict:
-    """Retire les fichiers du manifeste (ceux modifiés depuis vont dans `backup/edited`) et remet les originaux."""
-    lang = Path(folder) / "lang"
+def _undo(folder: str, manifest: dict, backup: Path, root: Path = None) -> dict:
+    """Retire les fichiers du manifeste (ceux modifiés depuis vont dans `backup/edited`) et remet les originaux.
+
+    `root` : dossier où ils se trouvent (`<folder>/lang` par défaut)."""
+    lang = root or Path(folder) / "lang"
     removed = kept = restored = 0
     for relative, digest in manifest["files"].items():
         try:
