@@ -968,3 +968,127 @@ class SalesTest(unittest.TestCase):
         data = json.loads((ASSETS_DIR / "sales.json").read_text())
         found = self.sales.upcoming(self.sales.load_catalogue(data), dt.date(2026, 12, 26))
         self.assertGreaterEqual(len(found), 5)
+
+
+class LangInstallTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from wt_myhangar.core import gamemods, langinstall
+        self.li, self.gm, self.Path = langinstall, gamemods, Path
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.game, self.backups = root / "game", root / "backups"
+        (self.game / "lang").mkdir(parents=True)
+        (self.game / "lang" / "units.csv").write_text("original")
+        (self.game / "lang" / "other.csv").write_text("untouched")
+        self._running = gamemods.game_running
+        gamemods.game_running = lambda: False
+        self.addCleanup(setattr, gamemods, "game_running", self._running)
+
+    def zip(self, files):
+        import io, zipfile
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for name, content in files.items():
+                archive.writestr(name, content)
+        return buffer.getvalue()
+
+    def lang(self, name):
+        return self.game / "lang" / name
+
+    def test_install_and_uninstall_restore_originals(self):
+        data = self.zip({"repo-abc/units.csv": "mod", "repo-abc/new/extra.csv": "x", "repo-abc/README.md": "r"})
+        manifest = self.li.install(str(self.game), data, "thcd", "31.0", self.backups)
+        self.assertEqual(self.lang("units.csv").read_text(), "mod")
+        self.assertEqual(self.lang("new/extra.csv").read_text(), "x")
+        self.assertFalse(self.lang("README.md").exists())
+        self.assertEqual(manifest["replaced"], ["units.csv"])
+        self.assertEqual(self.li.read_manifest(str(self.game))["version"], "31.0")
+        result = self.li.uninstall(str(self.game), self.backups)
+        self.assertEqual(result, {"removed": 2, "kept": 0, "restored": 1})
+        self.assertEqual(self.lang("units.csv").read_text(), "original")
+        self.assertEqual(self.lang("other.csv").read_text(), "untouched")
+        self.assertFalse(self.lang("new").exists())
+        self.assertIsNone(self.li.read_manifest(str(self.game)))
+
+    def test_edited_file_is_kept_aside(self):
+        self.li.install(str(self.game), self.zip({"units.csv": "mod"}), "m", "1", self.backups)
+        self.lang("units.csv").write_text("edited by the user")
+        result = self.li.uninstall(str(self.game), self.backups)
+        self.assertEqual(result["kept"], 1)
+        self.assertEqual(self.lang("units.csv").read_text(), "original")
+        kept = list(self.backups.rglob("edited/units.csv"))
+        self.assertEqual([p.read_text() for p in kept], ["edited by the user"])
+
+    def test_update_replaces_previous_install(self):
+        self.li.install(str(self.game), self.zip({"units.csv": "v1", "old.csv": "old"}), "m", "1", self.backups)
+        self.li.install(str(self.game), self.zip({"units.csv": "v2"}), "m", "2", self.backups)
+        self.assertEqual(self.lang("units.csv").read_text(), "v2")
+        self.assertFalse(self.lang("old.csv").exists())
+        self.li.uninstall(str(self.game), self.backups)
+        self.assertEqual(self.lang("units.csv").read_text(), "original")
+
+    def test_unsafe_archive_is_refused_before_writing(self):
+        for name in ("../evil.csv", "/abs.csv", "a/../../evil.csv", "C:/x.csv"):
+            data = self.zip({"units.csv": "mod", name: "bad"})
+            with self.assertRaises(ValueError, msg=name):
+                self.li.install(str(self.game), data, "m", "1", self.backups)
+        self.assertEqual(self.lang("units.csv").read_text(), "original")
+        self.assertIsNone(self.li.read_manifest(str(self.game)))
+
+    def test_requires_lang_folder_and_stopped_game(self):
+        import shutil
+        data = self.zip({"units.csv": "mod"})
+        self.gm.game_running = lambda: True
+        with self.assertRaises(RuntimeError):
+            self.li.install(str(self.game), data, "m", "1", self.backups)
+        with self.assertRaises(RuntimeError):
+            self.li.uninstall(str(self.game), self.backups)
+        self.gm.game_running = lambda: False
+        shutil.rmtree(self.game / "lang")
+        with self.assertRaises(FileNotFoundError):
+            self.li.install(str(self.game), data, "m", "1", self.backups)
+
+    def test_folder_detection(self):
+        import io, zipfile
+        data = self.zip({"Mod files/localization.blk": "b", "Mod files/a.csv": "a", "Packages/X/y.csv": "y",
+                         "README.md": "r"})
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual([r for _i, r in self.li.plan(archive)], ["a.csv", "localization.blk"])
+            self.assertEqual([r for _i, r in self.li.plan(archive, "packages/x")], ["y.csv"])
+            with self.assertRaises(FileNotFoundError):
+                self.li.plan(archive, "missing")
+
+    def test_tampered_manifest_cannot_delete_outside(self):
+        outside = self.game / "keep.txt"
+        outside.write_text("precious")
+        self.li.install(str(self.game), self.zip({"units.csv": "mod"}), "m", "1", self.backups)
+        import json
+        path = self.lang(self.li.MANIFEST)
+        manifest = json.loads(path.read_text())
+        manifest["files"]["../keep.txt"] = self.li.sha1(outside)
+        path.write_text(json.dumps(manifest))
+        self.li.uninstall(str(self.game), self.backups)
+        self.assertEqual(outside.read_text(), "precious")
+
+    def test_release_choice_and_state(self):
+        releases = [
+            {"tag_name": "2.0", "draft": True},
+            {"tag_name": "1.21.00", "published_at": "2026-12-26T17:52:27Z", "assets": [
+                {"name": "notes.txt", "browser_download_url": "https://github.com/a/b/releases/download/x/notes.txt"},
+                {"name": "WTHLM_1.21.00.zip", "size": 5,
+                 "browser_download_url": "https://github.com/a/b/releases/download/1.21.00/WTHLM_1.21.00.zip"}]},
+            {"tag_name": "1.20.00", "assets": []}]
+        found = self.li.pick_release(releases, r"^WTHLM_.*\.zip$")
+        self.assertEqual((found["version"], found["date"], found["name"]), ("1.21.00", "2026-12-26", "WTHLM_1.21.00.zip"))
+        tagged = self.li.pick_release([{"tag_name": "v31.0", "assets": [],
+                                        "zipball_url": "https://api.github.com/repos/a/b/zipball/v31.0"}])
+        self.assertEqual((tagged["version"], tagged["url"][-5:]), ("31.0", "v31.0"))
+        self.assertIsNone(self.li.pick_release([{"tag_name": "1", "zipball_url": "https://evil.example/z"}]))
+        self.assertEqual(self.li.state_of(None, found), "none")
+        self.assertEqual(self.li.state_of({"version": "1.20.00"}, found), "update")
+        self.assertEqual(self.li.state_of({"version": "1.21.00"}, found), "current")
+        self.assertEqual(self.li.state_of({"version": "1.22.00"}, found), "current")
+        self.assertEqual(self.li.state_of({"version": "abc"}, found), "update")

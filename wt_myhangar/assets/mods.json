@@ -105,7 +105,9 @@
       "warning": "Conflicts with THCD (same files): install only one of them.",
       "tags": [
         "historical"
-      ]
+      ],
+      "github": "Addysaurus/lang_modding",
+      "asset": "^WTHLM_.*\\.zip$"
     },
     {
       "id": "thcd",
@@ -116,7 +118,8 @@
       "note": "",
       "config": {},
       "warning": "Conflicts with War Tinder's Historical Localization Mod (same files): install only one of them.",
-      "tags": []
+      "tags": [],
+      "github": "ZLEA1138/THCD"
     }
   ],
   "sights": [

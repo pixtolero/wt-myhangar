@@ -13,6 +13,12 @@ All notable changes to My Hangar are listed here. The format follows
   and a confidence level, and shows the last offer. Estimates come from the dates of past years
   (community calendar of sales), not from an official announcement; add your own `sales.json` in the data
   folder to complete it.
+- Localization: install, update and uninstall a mod published on GitHub (War Tinder's Historical Localization
+  Mod, THCD) from the app. The latest release is looked up on GitHub, its language files are copied into the
+  game's `lang` folder, the files they replace are backed up first, and a manifest records what was written so
+  that uninstalling removes exactly that, keeps aside files you edited and puts the originals back. Archive paths
+  that would leave the `lang` folder are refused, and the game must be closed. Mods in `mods.json` get an optional
+  `github` (owner/repo), `folder` and `asset` field.
 - Reminder notification three days before an expected sale (preference "Sale reminders").
 
 ## [0.13.3] - 2026-12-26

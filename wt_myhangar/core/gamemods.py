@@ -22,6 +22,7 @@ SOUND = "sound"
 MOD_KEY = "enable_mod"
 MOD_FOLDER = ("sound", "mod")
 _QUOTED = re.compile(r'"[^"]*"')
+REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")      # « propriétaire/dépôt » GitHub
 _YES, _NO = ("yes", "true", "1"), ("no", "false", "0")
 
 
@@ -189,6 +190,10 @@ def load_catalogue(bundled, personal=None, kind: str = "sound") -> list:
                     "url": str(entry.get("url", "")), "description": str(entry.get("description", "")),
                     "note": str(entry.get("note", "")),
                     "warning": str(entry.get("warning", "")),
+                    "github": str(entry["github"]) if isinstance(entry.get("github"), str)
+                              and REPO.match(entry["github"]) else "",
+                    "folder": str(entry.get("folder", "")) if isinstance(entry.get("folder"), str) else "",
+                    "asset": str(entry.get("asset", "")) if isinstance(entry.get("asset"), str) else "",
                     "tags": [t.strip().lower() for t in entry.get("tags", []) if isinstance(t, str) and t.strip()]
                             if isinstance(entry.get("tags"), list) else [],
                     "config": {k: v for k, v in config.items() if isinstance(k, str) and isinstance(v, (bool, int, float, str))}
