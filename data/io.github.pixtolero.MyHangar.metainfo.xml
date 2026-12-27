@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.15.0" date="2026-12-27">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.15.0</url>
+      <description>
+        <p>Mods: install, update and uninstall sound mods and sight packs from WT Live (OPEX and its crew packs from the author's site), with conflict detection between sound packs; new localization mods (SCAM, WTHAT, IFN1, DESIGNATE, Girls und Panzer names) and sight packs.</p>
+      </description>
+    </release>
     <release version="0.14.1" date="2026-12-27">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.14.1</url>
       <description>
