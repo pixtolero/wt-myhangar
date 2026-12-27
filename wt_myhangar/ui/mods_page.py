@@ -1,4 +1,5 @@
 import json
+import os
 
 from .. import net
 from ..config import ASSETS_DIR, DATA_DIR
@@ -33,6 +34,7 @@ class ModsPage(Page):
     needs_game_data = False
     uses_mode = False           # les mods valent pour tous les modes de jeu
     installable = False             # les mods du catalogue qui ont un dépôt GitHub ou un post WT Live s'installent ici
+    layout = ""                     # disposition des fichiers d'un pack dans son dossier (« sights » : UserSights)
     exts = ()                       # extensions des fichiers d'un pack (plusieurs packs à la fois) ; vide : mod de langue
     switch_label = intro = mods_intro = ""
     msg_on = msg_off = msg_unset = msg_no_folder = msg_folder = toast_on = toast_off = ""
@@ -42,7 +44,7 @@ class ModsPage(Page):
         self.busy, self.folder = False, ""
         self.latest, self.checking, self.working = {}, False, False      # dernières releases connues, par mod
         self.folder_row = Adw.ActionRow(use_markup=False, title=tr("Game folder"))
-        choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
+        choose = self.choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
         choose.connect("clicked", lambda _b: select_folder(
             self, self.folder, self.folder_chosen, tr("War Thunder game folder")))
         self.folder_row.add_suffix(choose)
@@ -66,11 +68,10 @@ class ModsPage(Page):
             return ""
 
     def refresh(self):
-        self.folder = gamemods.find_game(self.ctx.state["game_dir"])
-        self.folder_row.set_subtitle(self.folder or tr("Not found: select the War Thunder folder, the one that "
-                                                       "contains config.blk"))
+        self.folder = self.locate()
+        self.folder_row.set_subtitle(self.folder or self.not_found())
         text = self.text() if self.folder else ""
-        can_write = bool(self.folder) and gamemods.writable(self.folder)
+        can_write = self.can_write()
         if self.key:
             self.busy = True
             self.enable.set_active(bool(gamemods.enabled(text, self.block, self.key)))
@@ -123,7 +124,16 @@ class ModsPage(Page):
 
     def redraw(self):
         text = self.text() if self.folder else ""
-        self.draw_mods(text, bool(self.folder) and gamemods.writable(self.folder))
+        self.draw_mods(text, self.can_write())
+
+    def locate(self) -> str:
+        return gamemods.find_game(self.ctx.state["game_dir"])
+
+    def not_found(self) -> str:
+        return tr("Not found: select the War Thunder folder, the one that contains config.blk")
+
+    def can_write(self) -> bool:
+        return bool(self.folder) and gamemods.writable(self.folder)
 
     def catalogue(self) -> list:
         return gamemods.load_catalogue(read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"),
@@ -267,7 +277,7 @@ class ModsPage(Page):
         def work():
             if self.exts:
                 made = packs.install(self.target(), data, mod["id"], release["version"] or release["date"], backups,
-                                     self.store(), self.exts, mod["folder"], release["key"])
+                                     self.store(), self.exts, mod["folder"], release["key"], self.layout)
             else:
                 made = langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"], chosen)
             if self.key and not gamemods.enabled(gamemods_text(folder), self.block, self.key):
@@ -431,11 +441,46 @@ class SightsPage(ModsPage):
     title = N_("Sights")
     icon = "find-location-symbolic"
     kind = "sights"
-    intro = N_("Custom sights need no setting in config.blk. Install a pack as described in its page, then choose "
-               "the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.")
-    mods_intro = N_("Download a sight pack from its page and follow the installation notes inside it. "
-                    "Check that you trust the source: mods are not supported by Gaijin.")
+    installable, exts, layout = True, (".blk",), "sights"
+    folder_parts = ("UserSights",)
+    intro = N_("Custom sights need no setting in config.blk. They live in the UserSights folder of your War Thunder "
+               "account; choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.")
+    mods_intro = N_("Install, update or uninstall a sight pack from here (loose sights go into all_tanks), or copy it "
+                    "into UserSights by hand. Check that you trust the source: mods are not supported by Gaijin.")
 
     def __init__(self, ctx):
         super().__init__(ctx)
-        self.folder_row.set_visible(False)
+        self.folder_row.set_title(tr("User folder"))
+        self.choose.set_label(tr("Next account"))
+        self.choose.set_visible(False)
+        self.choose.connect("clicked", lambda _b: self.next_account())
+
+    def accounts(self) -> list:
+        return [str(p) for p in gamemods.sights_accounts()]
+
+    def locate(self) -> str:
+        found = self.accounts()
+        return self.ctx.state["sights_account"] if self.ctx.state["sights_account"] in found else (
+            found[0] if found else "")
+
+    def next_account(self):
+        found = self.accounts()
+        if len(found) > 1 and self.folder in found:
+            self.ctx.state["sights_account"] = found[(found.index(self.folder) + 1) % len(found)]
+            self.refresh()
+
+    def not_found(self) -> str:
+        return tr("Not found: start War Thunder once so that it creates ~/.config/WarThunder/Saves/<account>")
+
+    def can_write(self) -> bool:
+        return bool(self.folder) and os.access(self.folder, os.W_OK)
+
+    def text(self) -> str:
+        return ""
+
+    def status_lines(self, text, can_write) -> list:
+        return []
+
+    def refresh(self):
+        super().refresh()
+        self.choose.set_visible(len(self.accounts()) > 1)

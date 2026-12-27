@@ -407,17 +407,16 @@ class Window(Adw.ApplicationWindow):
         if not state["mod_alerts"] or not state["notify"]:
             return
         folder = gamemods.find_game(state["game_dir"])
-        if not folder:
-            return
         catalogue = {kind: {m["id"]: m for m in gamemods.load_catalogue(
-            read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"), kind)} for kind in ("lang", "sound")}
+            read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"), kind)} for kind in ("lang", "sound", "sights")}
         installed = []
-        manifest = langinstall.read_manifest(folder)
+        manifest = langinstall.read_manifest(folder) if folder else None
         if manifest and manifest["mod"] in catalogue["lang"]:
             installed.append((catalogue["lang"][manifest["mod"]], manifest))
-        for mod_id, made in packs.read_all(DATA_DIR / "pack-installs" / "sound").items():
-            if mod_id in catalogue["sound"]:
-                installed.append((catalogue["sound"][mod_id], made))
+        for kind in ("sound", "sights"):
+            for mod_id, made in packs.read_all(DATA_DIR / "pack-installs" / kind).items():
+                if mod_id in catalogue[kind]:
+                    installed.append((catalogue[kind][mod_id], made))
         installed = [(m, x) for m, x in installed if modsource.available(m)]
         if not installed:
             return
@@ -443,8 +442,8 @@ class Window(Adw.ApplicationWindow):
                 note.set_body(tr("{name}: version {version} is available.", name=mod["name"],
                                  version=release["version"] or release["date"]))
                 note.set_icon(Gio.ThemedIcon.new(APP_ID))
-                note.set_default_action("app.show-localization" if mod["id"] in catalogue["lang"]
-                                        else "app.show-sound")
+                note.set_default_action("app.show-localization" if mod["id"] in catalogue["lang"] else
+                                        "app.show-sound" if mod["id"] in catalogue["sound"] else "app.show-sights")
                 self.get_application().send_notification(f"mod-{key}", note)
 
         run_async(work, done, lambda _e: None)
@@ -701,6 +700,7 @@ class Application(Adw.Application):
                                        ("show-history", self.show_history, []),
                                        ("show-localization", self.show_localization, []),
                                        ("show-sound", self.show_sound, []),
+                                       ("show-sights", self.show_sights, []),
                                        ("check-updates", self.check_updates, []),
                                        ("open-release", self.open_release, []),
                                        ("export-data", self.export_data, []),
@@ -777,6 +777,12 @@ class Application(Adw.Application):
         window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
         if window:
             window.show("predictions")
+            window.present()
+
+    def show_sights(self, *_):
+        window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        if window:
+            window.show("sights")
             window.present()
 
     def show_sound(self, *_):

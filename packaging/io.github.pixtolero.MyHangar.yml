@@ -15,6 +15,7 @@ finish-args:
   # read and the Mods tabs change config.blk, so write access is needed. Other
   # folders are granted through the file chooser.
   - --filesystem=xdg-data/Steam:rw
+  - --filesystem=xdg-config/WarThunder:rw
   - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam:rw
 
 modules:

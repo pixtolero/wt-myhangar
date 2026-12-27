@@ -133,6 +133,16 @@ def writable(folder: str) -> bool:
     return path.is_file() and os.access(path, os.W_OK) and os.access(path.parent, os.W_OK)
 
 
+def sights_accounts(config_home=None) -> list:
+    """Dossiers `production` des comptes War Thunder de ~/.config/WarThunder/Saves/<compte>/ (Linux), triés."""
+    home = Path(config_home) if config_home else Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    saves = home / "WarThunder" / "Saves"
+    try:
+        return sorted(d / "production" for d in saves.iterdir() if (d / "production").is_dir())
+    except OSError:
+        return []
+
+
 def mod_files(folder: str, where=MOD_FOLDER) -> int | None:
     """Nombre de fichiers dans un dossier du jeu (sound/mod par défaut) ; None s'il n'existe pas."""
     path = Path(folder).joinpath(*where)

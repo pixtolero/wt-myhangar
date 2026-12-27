@@ -200,7 +200,7 @@
       "author": "Rastmust",
       "url": "https://live.warthunder.com/post/1111735/en/",
       "description": "All historical, semi-historical and realistic sights in one pack (version of 28/01/2026). Not every vehicle has one. Made for realism, not to improve aiming.",
-      "note": "Installation is explained in the pack. No config.blk setting is needed: then choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.",
+      "note": "No config.blk setting is needed: after installing, choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.",
       "config": {},
       "tags": [
         "realistic",

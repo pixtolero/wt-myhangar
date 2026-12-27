@@ -17,6 +17,10 @@ All notable changes to My Hangar are listed here. The format follows
   refused before anything is written, each pack has its own manifest in the data folder, and uninstalling removes
   exactly its files and puts back the ones it replaced. `enable_mod` is switched on at the first install. A
   notification announces an update of an installed pack (same preference as for localization mods).
+- Sights: install, update and uninstall sight packs from their WT Live post into
+  `~/.config/WarThunder/Saves/<account>/production/UserSights` (several accounts: "Next account" button). A
+  `UserSights` folder in the archive is used as is, vehicle folders and `all_tanks` are kept, and loose `.blk`
+  sights go into `all_tanks`. The Flatpak gets access to `~/.config/WarThunder`.
 
 ## [0.14.1] - 2026-12-27
 

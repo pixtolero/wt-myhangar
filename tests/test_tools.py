@@ -1238,3 +1238,42 @@ class WtLiveTest(unittest.TestCase):
         self.assertIsNone(wtlive.latest("123", lambda u, f: []))
         with self.assertRaises(ValueError):
             wtlive.latest("12/../3", fetch)
+
+
+class SightsLayoutTest(_LangBase):
+    def setUp(self):
+        super().setUp()
+        from wt_myhangar.core import packs
+        self.packs = packs
+        self.target = self.Path(self.tmp.name) / "production" / "UserSights"
+        self.store = self.Path(self.tmp.name) / "store"
+
+    def names(self, files):
+        self.packs.install(self.target, self.zip(files), "s", "1", self.backups, self.store, (".blk",), layout="sights")
+        out = sorted(str(p.relative_to(self.target)) for p in self.target.rglob("*.blk"))
+        self.packs.uninstall(self.target, "s", self.backups, self.store)
+        return out
+
+    def test_loose_sights_go_to_all_tanks(self):
+        self.assertEqual(self.names({"Pack/a.blk": "a", "Pack/b.blk": "b", "Pack/readme.txt": "r"}),
+                         ["all_tanks/a.blk", "all_tanks/b.blk"])
+        self.assertEqual(self.names({"Pack/Sights/a.blk": "a"}), ["all_tanks/a.blk"])
+
+    def test_vehicle_folders_are_kept(self):
+        self.assertEqual(self.names({"Pack/all_tanks/a.blk": "a", "Pack/ussr_t_72b/b.blk": "b"}),
+                         ["all_tanks/a.blk", "ussr_t_72b/b.blk"])
+        self.assertEqual(self.names({"Pack/ussr_t_72b/b.blk": "b"}), ["ussr_t_72b/b.blk"])
+
+    def test_usersights_folder_is_the_root(self):
+        self.assertEqual(self.names({"X/UserSights/all_tanks/a.blk": "a", "X/UserSights/us_m1/b.blk": "b",
+                                     "X/other/c.blk": "c"}), ["all_tanks/a.blk", "us_m1/b.blk"])
+
+    def test_accounts(self):
+        from wt_myhangar.core import gamemods
+        home = self.Path(self.tmp.name) / "cfg"
+        (home / "WarThunder" / "Saves" / "222" / "production").mkdir(parents=True)
+        (home / "WarThunder" / "Saves" / "111" / "production").mkdir(parents=True)
+        (home / "WarThunder" / "Saves" / "333").mkdir(parents=True)
+        found = gamemods.sights_accounts(home)
+        self.assertEqual([p.parent.name for p in found], ["111", "222"])
+        self.assertEqual(gamemods.sights_accounts(home / "none"), [])

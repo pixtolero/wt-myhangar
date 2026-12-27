@@ -18,6 +18,7 @@ DEFAULTS = {
     "detected_seen": [],     # sorties et devblogs détectés déjà signalés (« 2.65:release »)
     "auto_scan": True,       # relit le dossier de replays toutes les quelques minutes
     "save_squadmates": False,
+    "sights_account": "",    # dossier `production` du compte dont on installe les viseurs (si plusieurs)
     "mod_alerts": True,      # notification si le mod de langue installé a une mise à jour
     "mods_seen": [],         # versions déjà signalées (« wthlm|1.21.00 »)
     "sale_alerts": True,     # notification quelques jours avant une solde attendue
