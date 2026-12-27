@@ -970,7 +970,7 @@ class SalesTest(unittest.TestCase):
         self.assertGreaterEqual(len(found), 5)
 
 
-class LangInstallTest(unittest.TestCase):
+class _LangBase(unittest.TestCase):
     def setUp(self):
         import tempfile
         from pathlib import Path
@@ -998,6 +998,9 @@ class LangInstallTest(unittest.TestCase):
     def lang(self, name):
         return self.game / "lang" / name
 
+
+
+class LangInstallTest(_LangBase):
     def test_install_and_uninstall_restore_originals(self):
         data = self.zip({"repo-abc/units.csv": "mod", "repo-abc/new/extra.csv": "x", "repo-abc/README.md": "r"})
         manifest = self.li.install(str(self.game), data, "thcd", "31.0", self.backups)
@@ -1092,3 +1095,46 @@ class LangInstallTest(unittest.TestCase):
         self.assertEqual(self.li.state_of({"version": "1.21.00"}, found), "current")
         self.assertEqual(self.li.state_of({"version": "1.22.00"}, found), "current")
         self.assertEqual(self.li.state_of({"version": "abc"}, found), "update")
+
+
+class LangPackagesTest(_LangBase):
+
+    def archive(self):
+        return self.zip({"Mod files/localization.blk": "blk", "Mod files/WTHLM_units.csv": "base",
+                         "Packages/Package_A/a.csv": "a", "Packages/Package_A+B/ab.csv": "ab",
+                         "Packages/Package_C/c.csv": "c", "Packages/Package_C/sub/c2.csv": "c2"})
+
+    def test_list_and_install_selected_packages(self):
+        data = self.archive()
+        self.assertEqual(self.li.packages(data), ["Package_A", "Package_A+B", "Package_C"])
+        manifest = self.li.install(str(self.game), data, "w", "1", self.backups, "", ["Package_A", "Package_C"])
+        self.assertEqual(manifest["packages"], ["Package_A", "Package_C"])
+        self.assertEqual(self.lang("Package_A/a.csv").read_text(), "a")
+        self.assertEqual(self.lang("Package_C/sub/c2.csv").read_text(), "c2")
+        self.assertEqual(self.lang("WTHLM_units.csv").read_text(), "base")
+        self.assertFalse(self.lang("Package_A+B").exists())
+        self.li.uninstall(str(self.game), self.backups)
+        self.assertEqual(sorted(p.name for p in (self.game / "lang").iterdir()), ["other.csv", "units.csv"])
+
+    def test_base_only_and_unknown_package(self):
+        data = self.archive()
+        self.li.install(str(self.game), data, "w", "1", self.backups)
+        self.assertFalse(self.lang("Package_A").exists())
+        with self.assertRaises(ValueError):
+            self.li.install(str(self.game), data, "w", "2", self.backups, "", ["Package_Nope"])
+        self.assertEqual(self.li.read_manifest(str(self.game))["version"], "1")
+
+    def test_dependencies(self):
+        requires = {"Z": ["Y"], "Y": ["X"], "W": ["X"]}
+        self.assertEqual(self.li.with_requirements({"Z"}, requires), {"Z", "Y", "X"})
+        self.assertEqual(self.li.dependents("X", requires), {"Z", "Y", "W"})
+        self.assertEqual(self.li.dependents("Z", requires), set())
+        self.assertEqual(self.li.label("Package_Full_Ammo_Names"), "Full Ammo Names")
+
+    def test_catalogue_requires(self):
+        import json
+        from wt_myhangar.config import ASSETS_DIR
+        data = json.loads((ASSETS_DIR / "mods.json").read_text())
+        mod = next(m for m in self.gm.load_catalogue(data, None, "lang") if m["id"] == "wthlm")
+        self.assertIn("Package_Mandarin", mod["requires"]["Package_Full_Mandarin"])
+        self.assertEqual(self.gm.requires("bad"), {})

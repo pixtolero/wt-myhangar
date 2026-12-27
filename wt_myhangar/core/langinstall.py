@@ -112,7 +112,61 @@ def _wanted(parts) -> bool:
     return parts[-1].lower().endswith(EXTENSIONS) and not any(p.startswith(".") for p in parts)
 
 
-def plan(archive: zipfile.ZipFile, folder: str = "") -> list:
+PACKAGE = re.compile(r"^[A-Za-z0-9_+.-]+$")
+
+
+def package_files(archive: zipfile.ZipFile) -> dict:
+    """{nom du paquet: [(info, « Paquet/fichier »)]} : sous-dossiers du dossier `Packages` de l'archive.
+
+    Un paquet est un dossier à copier tel quel dans `lang` ; le localization.blk du mod le référence déjà."""
+    files = [(i, p) for i, p in members(archive) if _wanted(p)]
+    depth = [k for _i, p in files for k, part in enumerate(p[:-2]) if part.lower() == "packages"]
+    if not depth:
+        return {}
+    found = {}
+    for info, parts in files:
+        k = next((n for n, part in enumerate(parts[:-2]) if part.lower() == "packages"), None)
+        if k is None or k != min(depth) or not PACKAGE.match(parts[k + 1]):
+            continue
+        found.setdefault(parts[k + 1], []).append((info, "/".join(parts[k + 1:])))
+    return found
+
+
+def label(name: str) -> str:
+    """Nom lisible d'un paquet : « Package_Full_Ammo_Names_Mandarin » → « Full Ammo Names Mandarin »."""
+    return re.sub(r"^Package_", "", name).replace("_", " ")
+
+
+def packages(data: bytes) -> list:
+    """Noms des paquets proposés par l'archive `data`, triés."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return sorted(package_files(archive), key=str.lower)
+
+
+def with_requirements(selected, requires: dict) -> set:
+    """`selected` plus, de proche en proche, les paquets dont ils dépendent (`requires` : nom → [noms])."""
+    result, todo = set(selected), list(selected)
+    while todo:
+        for need in requires.get(todo.pop(), []):
+            if need not in result:
+                result.add(need)
+                todo.append(need)
+    return result
+
+
+def dependents(name: str, requires: dict) -> set:
+    """Paquets qui ont besoin de `name`, directement ou non."""
+    result, todo = set(), [name]
+    while todo:
+        current = todo.pop()
+        for other, needs in requires.items():
+            if current in needs and other not in result:
+                result.add(other)
+                todo.append(other)
+    return result
+
+
+def plan(archive: zipfile.ZipFile, folder: str = "", chosen=()) -> list:
     """[(info, chemin relatif dans lang)] : les fichiers de langue du dossier du mod.
 
     `folder` (sous-dossier de l'archive) est donné par le catalogue ; sinon on prend le dossier le moins profond qui
@@ -131,7 +185,14 @@ def plan(archive: zipfile.ZipFile, folder: str = "") -> list:
               if [s.lower() for s in p[:len(base)]] == [s.lower() for s in base]]
     if not wanted:
         raise FileNotFoundError("no language files in the archive")
-    return [(i, "/".join(rel)) for i, rel in sorted(wanted, key=lambda item: item[1])]
+    result = [(i, "/".join(rel)) for i, rel in sorted(wanted, key=lambda item: item[1])]
+    if chosen:
+        available = package_files(archive)
+        for name in sorted(chosen):
+            if name not in available:
+                raise ValueError(f"unknown package: {name}")
+            result += sorted(available[name], key=lambda item: item[1])
+    return result
 
 
 # --- Fichiers ------------------------------------------------------------------------------------------------------
@@ -250,19 +311,21 @@ def uninstall(folder: str, backups: Path) -> dict:
     return result
 
 
-def install(folder: str, data: bytes, mod: str, version: str, backups: Path, subfolder: str = "") -> dict:
+def install(folder: str, data: bytes, mod: str, version: str, backups: Path, subfolder: str = "",
+            chosen=()) -> dict:
     """Installe l'archive `data` (zip) dans `<folder>/lang` ; remplace d'abord le mod déjà installé.
 
     RuntimeError si le jeu tourne, FileNotFoundError si `lang` n'existe pas encore ou si l'archive ne contient pas de
     fichiers de langue, ValueError / zipfile.BadZipFile si l'archive est invalide. En cas d'échec en cours de route,
-    ce qui a été écrit est retiré et les originaux sont remis. Renvoie le manifeste."""
+    ce qui a été écrit est retiré et les originaux sont remis. `chosen` : paquets à ajouter (dossiers de `Packages`).
+    Renvoie le manifeste."""
     if gamemods.game_running():
         raise RuntimeError("game running")
     lang = Path(folder) / "lang"
     if not lang.is_dir():
         raise FileNotFoundError("lang folder missing")
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        files = plan(archive, subfolder)
+        files = plan(archive, subfolder, chosen)
         for _info, relative in files:
             _inside(lang, relative)                         # refuse tout avant d'écrire quoi que ce soit
         if read_manifest(folder):
@@ -271,7 +334,7 @@ def install(folder: str, data: bytes, mod: str, version: str, backups: Path, sub
         name = f"{re.sub(r'[^A-Za-z0-9_.-]', '_', mod)}-{stamp}"
         backup = backups / name
         manifest = {"mod": mod, "version": version, "installed": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                    "backup": name, "files": {}, "replaced": []}
+                    "backup": name, "files": {}, "replaced": [], "packages": sorted(chosen)}
         try:
             for info, relative in files:
                 target = _inside(lang, relative)

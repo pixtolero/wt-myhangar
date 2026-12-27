@@ -178,6 +178,13 @@ def missing(text: str, settings: dict, block: str = SOUND) -> dict:
     return todo
 
 
+def requires(value) -> dict:
+    """Dépendances entre paquets d'un mod : {nom: [noms]} ; ce qui n'a pas la bonne forme est ignoré."""
+    if not isinstance(value, dict):
+        return {}
+    return {str(k): [str(n) for n in v if isinstance(n, str)] for k, v in value.items() if isinstance(v, list)}
+
+
 def load_catalogue(bundled, personal=None, kind: str = "sound") -> list:
     """Mods de la liste fournie avec l'application, complétés ou remplacés (par `id`) par le fichier de l'utilisateur."""
     found = {}
@@ -192,6 +199,7 @@ def load_catalogue(bundled, personal=None, kind: str = "sound") -> list:
                     "warning": str(entry.get("warning", "")),
                     "github": str(entry["github"]) if isinstance(entry.get("github"), str)
                               and REPO.match(entry["github"]) else "",
+                    "requires": requires(entry.get("requires")),
                     "folder": str(entry.get("folder", "")) if isinstance(entry.get("folder"), str) else "",
                     "asset": str(entry.get("asset", "")) if isinstance(entry.get("asset"), str) else "",
                     "tags": [t.strip().lower() for t in entry.get("tags", []) if isinstance(t, str) and t.strip()]

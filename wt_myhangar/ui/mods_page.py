@@ -203,24 +203,50 @@ class ModsPage(Page):
         if state != "current" or not mine:
             label = tr("Update") if state == "update" else tr("Install")
             button = Gtk.Button(label=label, sensitive=ready and bool(release), css_classes=["suggested-action"])
-            button.connect("clicked", lambda _b, m=mod, r=release: self.install(m, r))
+            button.connect("clicked", lambda _b, m=mod, r=release, up=state == "update": self.install(m, r, not up))
             buttons.append(button)
+        if mine and release:
+            more = Gtk.Button(label=tr("Packages…"), sensitive=ready)
+            more.connect("clicked", lambda _b, m=mod, r=release: self.install(m, r))
+            buttons.append(more)
         if mine:
             remove = Gtk.Button(label=tr("Uninstall"), sensitive=ready, css_classes=["destructive-action"])
             remove.connect("clicked", lambda _b: self.uninstall())
             buttons.append(remove)
         return buttons
 
-    def install(self, mod, release):
-        folder, backups = self.folder, DATA_DIR / "lang-backups"
+    def install(self, mod, release, choose=True):
+        """Télécharge le mod ; s'il propose des paquets de langue, laisse choisir (`choose`) ou reprend le choix
+        déjà installé (mise à jour), puis installe."""
         if not release or self.working:
             return
+        manifest = langinstall.read_manifest(self.folder)
+        previous = list(manifest.get("packages", [])) if manifest and manifest["mod"] == mod["id"] else []
         self.working = True
         self.redraw()
 
         def work():
             data = net.fetch(release["url"], max_age=net.DAY, timeout=120)
-            langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"])
+            return data, langinstall.packages(data)
+
+        def done(result):
+            data, names = result
+            if names and choose:
+                self.working = False
+                self.choose_packages(mod, names, previous,
+                                     lambda chosen: self.commit(mod, release, data, chosen))
+            else:
+                self.commit(mod, release, data, [n for n in previous if n in names])
+
+        run_async(work, done, self.install_failed)
+
+    def commit(self, mod, release, data, chosen):
+        folder, backups = self.folder, DATA_DIR / "lang-backups"
+        self.working = True
+        self.redraw()
+
+        def work():
+            langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"], chosen)
             if not gamemods.enabled(gamemods_text(folder), self.block, self.key):
                 gamemods.apply(folder, {self.key: True}, self.block)
             return len(langinstall.read_manifest(folder)["files"])
@@ -231,6 +257,61 @@ class ModsPage(Page):
             self.refresh()
 
         run_async(work, done, self.install_failed)
+
+    def choose_packages(self, mod, names, selected, on_chosen):
+        """Fenêtre de choix des paquets de langue ; les dépendances se cochent et se décochent avec eux."""
+        requires = mod["requires"]
+        dialog = Adw.Dialog(title=tr("Language packages"), content_width=520, content_height=640)
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
+        cancel = Gtk.Button(label=tr("Cancel"))
+        go = Gtk.Button(label=tr("Install"), css_classes=["suggested-action"])
+        header.pack_start(cancel)
+        header.pack_end(go)
+        view.add_top_bar(header)
+        group = Adw.PreferencesGroup(description=tr(
+            "Each package is a folder of extra names copied into lang. The base mod is always installed; "
+            "a package that needs others selects them for you."))
+        rows, busy = {}, [False]
+
+        def sync(name):
+            if busy[0]:
+                return
+            busy[0] = True
+            wanted = rows[name].get_active()
+            affected = langinstall.with_requirements({name}, requires) if wanted else langinstall.dependents(name, requires)
+            for other in affected:
+                if other in rows:
+                    rows[other].set_active(wanted)
+            busy[0] = False
+
+        for name in names:
+            row = Adw.SwitchRow(title=langinstall.label(name), active=name in selected)
+            needs = [langinstall.label(n) for n in requires.get(name, []) if n in names]
+            if needs:
+                row.set_subtitle(tr("Needs: {names}", names=", ".join(needs)))
+            row.connect("notify::active", lambda _r, _p, n=name: sync(n))
+            rows[name] = row
+            group.add(row)
+        search = Gtk.SearchEntry(placeholder_text=tr("Search"), margin_start=12, margin_end=12, margin_top=6)
+        search.connect("search-changed", lambda e: [r.set_visible(e.get_text().lower() in r.get_title().lower())
+                                                    for r in rows.values()])
+        page = Adw.Clamp(child=group, margin_start=12, margin_end=12, margin_top=12, margin_bottom=12)
+        scroller = Gtk.ScrolledWindow(vexpand=True, child=page)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        body.append(search)
+        body.append(scroller)
+        view.set_content(body)
+        dialog.set_child(view)
+
+        def accept(_b):
+            chosen = sorted(n for n, r in rows.items() if r.get_active())
+            dialog.close()
+            on_chosen(chosen)
+
+        cancel.connect("clicked", lambda _b: (dialog.close(), self.redraw()))
+        go.connect("clicked", accept)
+        dialog.present(self.get_root())
 
     def uninstall(self):
         if self.working or not self.folder:

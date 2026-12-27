@@ -5,6 +5,15 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Localization: War Tinder's Historical Localization Mod language packages (Mandarin, Russian, Japanese, Hebrew,
+  full ammunition names…) can be chosen when installing: a window lists the packages offered by the release, with
+  a search field, and selects or deselects the packages that depend on each other. Each package is copied as its
+  own folder into `lang`, the choice is remembered for updates, and a "Packages…" button changes it later.
+  Dependencies between packages come from the optional `requires` field of `mods.json`.
+
 ## [0.14.0] - 2026-12-27
 
 ### Added

@@ -100,14 +100,53 @@
       "author": "War Tinder",
       "url": "https://github.com/Addysaurus/lang_modding",
       "description": "Corrects vehicle, weapon, engine, nation and menu names to be more historically accurate. English only.",
-      "note": "Copy its files into the lang folder the game creates. After a game update, delete the lang folder, start the game once, then copy the files again.",
+      "note": "Language packages (extra names in other languages or scripts) are chosen when installing; each one is a folder copied into lang, and some need others (the list selects them for you). After a game update, delete the lang folder, start the game once, then install again.",
       "config": {},
       "warning": "Conflicts with THCD (same files): install only one of them.",
       "tags": [
         "historical"
       ],
       "github": "Addysaurus/lang_modding",
-      "asset": "^WTHLM_.*\\.zip$"
+      "asset": "^WTHLM_.*\\.zip$",
+      "requires": {
+        "Package_Farsi+Russian": [
+          "Package_Farsi"
+        ],
+        "Package_Hebrew+Russian": [
+          "Package_Hebrew"
+        ],
+        "Package_Mandarin+Russian": [
+          "Package_Mandarin"
+        ],
+        "Package_Full_Mandarin": [
+          "Package_Mandarin"
+        ],
+        "Package_Full_Mandarin+Russian": [
+          "Package_Mandarin",
+          "Package_Full_Mandarin",
+          "Package_Mandarin+Russian"
+        ],
+        "Package_Full_Ammo_Names_Mandarin": [
+          "Package_Full_Ammo_Names"
+        ],
+        "Package_Full_Ammo_Names_Full_Mandarin": [
+          "Package_Full_Ammo_Names",
+          "Package_Full_Ammo_Names_Mandarin"
+        ],
+        "Package_Full_Ammo_Names_Mandarin+Russian": [
+          "Package_Full_Ammo_Names",
+          "Package_Full_Ammo_Names_Mandarin"
+        ],
+        "Package_Full_Ammo_Names_Full_Mandarin+Russian": [
+          "Package_Full_Ammo_Names",
+          "Package_Full_Ammo_Names_Mandarin",
+          "Package_Full_Ammo_Names_Mandarin+Russian",
+          "Package_Full_Ammo_Names_Full_Mandarin"
+        ],
+        "Package_Full_Ammo_Names_Ukrainian": [
+          "Package_Full_Ammo_Names"
+        ]
+      }
     },
     {
       "id": "thcd",
