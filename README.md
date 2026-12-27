@@ -4,8 +4,26 @@
 
 <h1 align="center">My Hangar (<code>wt-myhangar</code>)</h1>
 
+<p align="center"><b>Your replays, your garage and your mods in one native Linux app.</b></p>
+
 An **unofficial** War Thunder companion built with GTK 4 / libadwaita (Python).
 Not affiliated with Gaijin Entertainment. Licensed under the [MIT License](LICENSE).
+
+- **Know how you really play.** Battle history and statistics computed from your own replays: results by map, game
+  type, nation and vehicle, enemy vehicles you meet most, streaks, weekly recap. Nothing leaves your computer.
+- **Plan what to research and play.** Cheapest research path to a vehicle, lineups suggested from what you own,
+  BR changes after each update, nation balance, estimated dates of the next updates and sales.
+- **Manage mods without touching files.** Install, update and uninstall sound mods, custom sights and localization
+  mods; the files they replace are backed up, conflicts are detected, and uninstalling removes exactly what was added.
+
+| | |
+|---|---|
+| [<img src="docs/screenshots/battle-history.png" width="400">](docs/screenshots/battle-history.png) | [<img src="docs/screenshots/roster.png" width="400">](docs/screenshots/roster.png) |
+| [<img src="docs/screenshots/sound-mods.png" width="400">](docs/screenshots/sound-mods.png) | [<img src="docs/screenshots/grind-path.png" width="400">](docs/screenshots/grind-path.png) |
+
+It runs on any Linux with GTK 4.12+ and libadwaita 1.5+ (GNOME, Steam Deck desktop mode…), in English, French,
+German, Spanish, Italian and Russian. Packages (`.deb`, `.rpm`, Arch, Flatpak) are attached to each
+[release](https://github.com/pixtolero/wt-myhangar/releases); see [Installation](#installation) below.
 
 ## Installation
 
@@ -30,10 +48,15 @@ ready-made packages:
 | Flatpak | `flatpak install --user ./wt-myhangar-<version>.flatpak` (GNOME 49 runtime; Flathub is used for the runtime) |
 | NixOS / Nix | `nix run github:pixtolero/wt-myhangar` (flake), or add `packaging/package.nix` to your configuration |
 
+<details>
+<summary>Maintainers: publishing a release</summary>
+
 Maintainers: in GitHub, **Actions → Release → Run workflow** with *publish* ticked,
 or push a tag (`git tag v0.8.6 && git push origin v0.8.6`) and the
 `Release` workflow tests, builds the packages and publishes the release. The tag
 must match the version in `pyproject.toml`.
+
+</details>
 
 ### System-wide (all users)
 
