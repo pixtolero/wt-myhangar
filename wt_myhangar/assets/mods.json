@@ -191,6 +191,46 @@
       "github": "ThatFastSilverF150/War-Thunder-Historical-Accuracy-Tweaks",
       "asset": "^WTHAT-.*\\.zip$",
       "prerelease": true
+    },
+    {
+      "id": "ifn1",
+      "name": "IFN1 (standardized names)",
+      "author": "InFerNos1",
+      "url": "https://live.warthunder.com/post/694386/en/",
+      "description": "Replaces the in-game names of vehicles and guns with standardized, accurate names for nations, forces, weapons and ammunition, and fixes inconsistent spacing, dashes and periods in the tech tree. Regularly updated for each game version.",
+      "note": "After a game update, reinstall it.",
+      "config": {},
+      "warning": "Replaces the same files as the other localization mods: use only one of them.",
+      "tags": [
+        "names"
+      ]
+    },
+    {
+      "id": "designate",
+      "name": "DESIGNATE",
+      "author": "MiIk ln a bag",
+      "url": "https://live.warthunder.com/post/1200345/en/",
+      "description": "Aviation localisation overhaul (first full 1.0 release after an early-access version).",
+      "note": "After a game update, reinstall it.",
+      "config": {},
+      "warning": "Replaces the same files as the other localization mods: use only one of them.",
+      "tags": [
+        "aircraft",
+        "names"
+      ]
+    },
+    {
+      "id": "gup-names",
+      "name": "Girls und Panzer names",
+      "author": "Fe4rr_Viper789",
+      "url": "https://live.warthunder.com/post/1194044/en/",
+      "description": "Renames tanks and nations: adds the school prefixes of Girls und Panzer to the tanks of the show or manga and renames nations to their schools. Made for fun; some logos may be inaccurate.",
+      "note": "First upload of its author.",
+      "config": {},
+      "warning": "Replaces the same files as the other localization mods: use only one of them.",
+      "tags": [
+        "humor"
+      ]
     }
   ],
   "sights": [
@@ -205,6 +245,32 @@
       "tags": [
         "realistic",
         "historical"
+      ]
+    },
+    {
+      "id": "wojtek-universal",
+      "name": "Universal tank sight",
+      "author": "WOJTEK885",
+      "url": "https://live.warthunder.com/post/1052013/en/",
+      "description": "One sight for all tanks to replace the default grid: a distinct aiming point, thicker horizontal line ends for centering, range marks near the center and a toggleable green illumination.",
+      "note": "No config.blk setting is needed: after installing, choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.",
+      "config": {},
+      "tags": [
+        "universal"
+      ]
+    },
+    {
+      "id": "potatochips-ussr",
+      "name": "USSR rank VII-VIII sights",
+      "author": "PotatoChips",
+      "url": "https://live.warthunder.com/post/1076318/en/",
+      "description": "Sights for Soviet vehicles of rank VII and VIII, finished and unfinished ones, shared for testing. Rank I-VII sights are not included (field of view problem after a major update); the TV sights only work normally in 1080p.",
+      "note": "No config.blk setting is needed: after installing, choose the reticle in Options > Ground Vehicle Battle Settings > Sight Settings.",
+      "config": {},
+      "warning": "Untested sights that may have bugs: the author asks for reports.",
+      "tags": [
+        "ussr",
+        "beta"
       ]
     }
   ]

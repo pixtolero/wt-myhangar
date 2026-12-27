@@ -1,5 +1,6 @@
 import json
 import os
+import zipfile
 
 from .. import net
 from ..config import ASSETS_DIR, DATA_DIR
@@ -279,7 +280,8 @@ class ModsPage(Page):
                 made = packs.install(self.target(), data, mod["id"], release["version"] or release["date"], backups,
                                      self.store(), self.exts, mod["folder"], release["key"], self.layout)
             else:
-                made = langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"], chosen)
+                made = langinstall.install(folder, data, mod["id"], release["version"], backups, mod["folder"], chosen,
+                                          release["key"])
             if self.key and not gamemods.enabled(gamemods_text(folder), self.block, self.key):
                 gamemods.apply(folder, {self.key: True}, self.block)
             return len(made["files"])
@@ -375,6 +377,8 @@ class ModsPage(Page):
             names = {m["id"]: m["name"] for m in self.catalogue()}
             self.toast(tr("It would overwrite files of {mods}: uninstall them first.",
                           mods=", ".join(names.get(i, i) for i in sorted(set(error.files.values())))))
+        elif isinstance(error, zipfile.BadZipFile):
+            self.toast(tr("The file is not a zip archive (7z and rar are not supported): install it by hand."))
         elif isinstance(error, net.Unavailable):
             self.toast(tr("Could not download the mod."))
         elif isinstance(error, RuntimeError):

@@ -389,12 +389,12 @@ class GameModsTest(unittest.TestCase):
         voices = [m["id"] for m in mods if "voice" in m["tags"]]
         self.assertEqual(voices, ["opex-ru", "opex-us", "opex-fr", "opex-de"])
         self.assertTrue(all(m["url"].startswith("https://live.warthunder.com/") for m in mods))
-        self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="lang")], ["wthlm", "thcd", "scam", "wthat"])
-        self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="sights")], ["rastmust"])
+        self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="lang")], ["wthlm", "thcd", "scam", "wthat", "ifn1", "designate", "gup-names"])
+        self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="sights")], ["rastmust", "wojtek-universal", "potatochips-ussr"])
         self.assertEqual(gamemods.load_catalogue(bundled, kind="unknown"), [])
         warned = {m["id"] for kind in ("sound", "lang") for m in gamemods.load_catalogue(bundled, kind=kind)
                   if m["warning"]}
-        self.assertEqual(warned, {"opex", "rcsm", "wthlm", "thcd", "scam", "wthat"})                    # mods qui s'excluent mutuellement
+        self.assertEqual(warned, {"opex", "rcsm", "wthlm", "thcd", "scam", "wthat", "ifn1", "designate", "gup-names"})                    # mods qui s'excluent mutuellement
         mine = {"sound": [{"id": "rcsm", "name": "Mine", "config": {"useLoopsForGunSound": True, "bad": [1]}},
                           {"name": "no id"}, "junk"]}
         merged = {m["id"]: m for m in gamemods.load_catalogue(bundled, mine)}

@@ -21,6 +21,9 @@ All notable changes to My Hangar are listed here. The format follows
   `~/.config/WarThunder/Saves/<account>/production/UserSights` (several accounts: "Next account" button). A
   `UserSights` folder in the archive is used as is, vehicle folders and `all_tanks` are kept, and loose `.blk`
   sights go into `all_tanks`. The Flatpak gets access to `~/.config/WarThunder`.
+- Mods list: IFN1, DESIGNATE and Girls und Panzer names (localization), a universal tank sight and USSR
+  rank VII-VIII sights (sights), all installable from their WT Live post. Localization mods installed from WT Live
+  also notice a replaced file, and a file that is not a zip archive (7z, rar) is reported instead of failing.
 
 ## [0.14.1] - 2026-12-27
 

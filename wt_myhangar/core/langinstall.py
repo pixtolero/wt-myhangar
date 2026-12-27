@@ -316,7 +316,7 @@ def uninstall(folder: str, backups: Path) -> dict:
 
 
 def install(folder: str, data: bytes, mod: str, version: str, backups: Path, subfolder: str = "",
-            chosen=()) -> dict:
+            chosen=(), key: str = "") -> dict:
     """Installe l'archive `data` (zip) dans `<folder>/lang` ; remplace d'abord le mod déjà installé.
 
     RuntimeError si le jeu tourne, FileNotFoundError si `lang` n'existe pas encore ou si l'archive ne contient pas de
@@ -338,7 +338,7 @@ def install(folder: str, data: bytes, mod: str, version: str, backups: Path, sub
         name = f"{re.sub(r'[^A-Za-z0-9_.-]', '_', mod)}-{stamp}"
         backup = backups / name
         manifest = {"mod": mod, "version": version, "installed": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                    "backup": name, "files": {}, "replaced": [], "packages": sorted(chosen)}
+                    "backup": name, "files": {}, "replaced": [], "packages": sorted(chosen), "key": key}
         try:
             for info, relative in files:
                 target = _inside(lang, relative)
