@@ -96,6 +96,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.14.0" date="2026-12-27">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.14.0</url>
+      <description>
+        <p>Predictions: estimated dates of the next sales, with a reminder notification. Localization: install, update and uninstall mods published on GitHub, with a notification when an update is published.</p>
+      </description>
+    </release>
     <release version="0.13.3" date="2026-12-26">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.13.3</url>
       <description>
