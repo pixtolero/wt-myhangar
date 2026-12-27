@@ -5,7 +5,7 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
-## [Unreleased]
+## [0.14.1] - 2026-12-27
 
 ### Added
 - Localization: War Tinder's Historical Localization Mod language packages (Mandarin, Russian, Japanese, Hebrew,
