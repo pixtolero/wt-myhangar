@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 from .. import APP_ID, __version__, gamedata, i18n, net, replays, stats
-from ..config import RELEASES_API
-from ..core import alerts, appupdate, backup, brchanges, history, meta, predict, recap, sales
+from ..config import ASSETS_DIR, DATA_DIR, RELEASES_API
+from ..core import alerts, appupdate, backup, brchanges, gamemods, history, langinstall, meta, predict, recap, sales
 from ..i18n import N_, tr
 from ..state import State
 from .. import autostart
@@ -19,7 +19,7 @@ from .farm_page import FarmPage
 from .garage_page import GaragePage
 from .balance_page import BalancePage
 from .changes_page import ChangesPage
-from .mods_page import LocalizationPage, SightsPage, SoundModsPage
+from .mods_page import LocalizationPage, SightsPage, SoundModsPage, read_json
 from .replay_page import ReplayPage
 from .grind_page import GrindPage
 from .heatmap_page import HeatmapPage
@@ -392,12 +392,44 @@ class Window(Adw.ApplicationWindow):
     def first_recap_check(self):
         self.check_recap()
         self.check_sales()
+        self.check_mod_updates()
         return False
 
     def periodic_recap_check(self):
         self.check_recap()
         self.check_sales()
+        self.check_mod_updates()
         return True
+
+    def check_mod_updates(self):
+        """Notifie, une fois par version, qu'une mise à jour existe pour le mod de langue installé."""
+        state = self.ctx.state
+        if not state["mod_alerts"] or not state["notify"]:
+            return
+        folder = gamemods.find_game(state["game_dir"])
+        manifest = langinstall.read_manifest(folder) if folder else None
+        mod = next((m for m in gamemods.load_catalogue(read_json(ASSETS_DIR / "mods.json"),
+                                                       read_json(DATA_DIR / "mods.json"), "lang")
+                    if manifest and m["id"] == manifest["mod"] and m["github"]), None)
+        if not mod:
+            return
+
+        def work():
+            return langinstall.pick_release(net.fetch_json(langinstall.releases_url(mod["github"]), net.HOUR),
+                                            mod["asset"])
+
+        def done(release):
+            key = f"{mod['id']}|{release['version']}" if release else ""
+            if not release or key in state["mods_seen"] or langinstall.state_of(manifest, release) != "update":
+                return
+            state["mods_seen"] = (list(state["mods_seen"]) + [key])[-40:]
+            note = Gio.Notification.new(tr("Mod update available"))
+            note.set_body(tr("{name}: version {version} is available.", name=mod["name"], version=release["version"]))
+            note.set_icon(Gio.ThemedIcon.new(APP_ID))
+            note.set_default_action("app.show-localization")
+            self.get_application().send_notification(f"mod-{key}", note)
+
+        run_async(work, done, lambda _e: None)
 
     def check_sales(self):
         """Notifie, une seule fois, qu'une solde est attendue dans les 3 prochains jours (estimation)."""
@@ -649,6 +681,7 @@ class Application(Adw.Application):
                                        ("refresh", self.refresh, ["<Control>r", "F5"]),
                                        ("show-predictions", self.show_predictions, []),
                                        ("show-history", self.show_history, []),
+                                       ("show-localization", self.show_localization, []),
                                        ("check-updates", self.check_updates, []),
                                        ("open-release", self.open_release, []),
                                        ("export-data", self.export_data, []),
@@ -725,6 +758,12 @@ class Application(Adw.Application):
         window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
         if window:
             window.show("predictions")
+            window.present()
+
+    def show_localization(self, *_):
+        window = self.get_active_window() or next((w for w in self.get_windows() if isinstance(w, Window)), None)
+        if window:
+            window.show("lang")
             window.present()
 
     def show_history(self, *_):
@@ -868,6 +907,10 @@ class Application(Adw.Application):
         alerts_group.add(switch(tr("Sale reminders"), state["sale_alerts"],
                                 lambda value: state.__setitem__("sale_alerts", value),
                                 tr("A notification three days before a sale expected from the calendar of past years")))
+
+        alerts_group.add(switch(tr("Mod update reminders"), state["mod_alerts"],
+                                lambda value: state.__setitem__("mod_alerts", value),
+                                tr("A notification when a newer version of the installed localization mod is published")))
 
         updates = Adw.PreferencesGroup(title=tr("Updates"))
         updates.add(switch(tr("Check for application updates"), state["check_updates"],

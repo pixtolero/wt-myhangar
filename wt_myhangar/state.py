@@ -18,6 +18,8 @@ DEFAULTS = {
     "detected_seen": [],     # sorties et devblogs détectés déjà signalés (« 2.65:release »)
     "auto_scan": True,       # relit le dossier de replays toutes les quelques minutes
     "save_squadmates": False,
+    "mod_alerts": True,      # notification si le mod de langue installé a une mise à jour
+    "mods_seen": [],         # versions déjà signalées (« wthlm|1.21.00 »)
     "sale_alerts": True,     # notification quelques jours avant une solde attendue
     "sales_seen": [],        # soldes déjà signalées (« new-year|store|2027 »)
     "weekly_recap": True,    # récapitulatif de la semaine, le dimanche

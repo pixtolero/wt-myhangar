@@ -19,6 +19,7 @@ All notable changes to My Hangar are listed here. The format follows
   that uninstalling removes exactly that, keeps aside files you edited and puts the originals back. Archive paths
   that would leave the `lang` folder are refused, and the game must be closed. Mods in `mods.json` get an optional
   `github` (owner/repo), `folder` and `asset` field.
+- Notification when a newer version of the installed localization mod is published (preference "Mod update reminders").
 - Reminder notification three days before an expected sale (preference "Sale reminders").
 
 ## [0.13.3] - 2026-12-26
