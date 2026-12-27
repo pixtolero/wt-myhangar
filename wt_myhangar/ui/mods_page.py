@@ -83,14 +83,14 @@ class ModsPage(Page):
         if self.checking:
             return
         self.checking = True
-        repos = {m["id"]: (m["github"], m["asset"]) for m in self.catalogue() if m["github"]}
+        repos = {m["id"]: (m["github"], m["asset"], m["prerelease"]) for m in self.catalogue() if m["github"]}
 
         def work():
             found = {}
-            for mod_id, (repo, asset) in repos.items():
+            for mod_id, (repo, asset, pre) in repos.items():
                 try:
                     found[mod_id] = langinstall.pick_release(net.fetch_json(langinstall.releases_url(repo), net.HOUR),
-                                                             asset)
+                                                             asset, pre)
                 except (net.Unavailable, ValueError):
                     found[mod_id] = None
             return found

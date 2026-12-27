@@ -5,6 +5,13 @@ All notable changes to My Hangar are listed here. The format follows
 [Semantic Versioning](https://semver.org/) while the project is below 1.0
 (minor versions may add features and change behaviour).
 
+## [Unreleased]
+
+### Added
+- Localization: SCAM (duhchuy) and War Thunder Historical Accuracy Tweaks join the recommended mods, installable
+  from the app like the others. A mod of `mods.json` can set `"prerelease": true` to be offered from GitHub
+  pre-releases (WTHAT only publishes betas).
+
 ## [0.14.1] - 2026-12-27
 
 ### Added

@@ -159,6 +159,38 @@
       "warning": "Conflicts with War Tinder's Historical Localization Mod (same files): install only one of them.",
       "tags": [],
       "github": "ZLEA1138/THCD"
+    },
+    {
+      "id": "scam",
+      "name": "SCAM (Somewhat Comprehensively Accurate Monikers)",
+      "author": "duhchuy",
+      "url": "https://github.com/mikechuy/SCAM",
+      "description": "Renames vehicles to be somewhat accurate for their nation tree, adds each vehicle's in-game configuration year and changes various interface strings. English only, humorous and \"completely offensive\" by the author's own words.",
+      "note": "Replaces the game's own csv files in lang (a backup is kept and restored when you uninstall). After a game update, reinstall it.",
+      "config": {},
+      "warning": "Replaces the same files as the other localization mods: use only one of them. English game language only.",
+      "tags": [
+        "humor",
+        "english"
+      ],
+      "github": "mikechuy/SCAM"
+    },
+    {
+      "id": "wthat",
+      "name": "War Thunder Historical Accuracy Tweaks",
+      "author": "ThatFastSilverF150",
+      "url": "https://github.com/ThatFastSilverF150/War-Thunder-Historical-Accuracy-Tweaks",
+      "description": "Changes the names of most vehicles to historically accurate ones (planes now, tanks and ships planned), with native-language Latin transliteration for non-italic nations, plus all guns, missiles, rockets, bombs, cannons and shells and HUD text.",
+      "note": "Beta: every release is a pre-release, so it is offered here as such.",
+      "config": {},
+      "warning": "Not compatible with other localization mods (the author names IFN1 in particular). Still in beta.",
+      "tags": [
+        "historical",
+        "beta"
+      ],
+      "github": "ThatFastSilverF150/War-Thunder-Historical-Accuracy-Tweaks",
+      "asset": "^WTHAT-.*\\.zip$",
+      "prerelease": true
     }
   ],
   "sights": [

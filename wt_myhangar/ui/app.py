@@ -416,7 +416,7 @@ class Window(Adw.ApplicationWindow):
 
         def work():
             return langinstall.pick_release(net.fetch_json(langinstall.releases_url(mod["github"]), net.HOUR),
-                                            mod["asset"])
+                                            mod["asset"], mod["prerelease"])
 
         def done(release):
             key = f"{mod['id']}|{release['version']}" if release else ""

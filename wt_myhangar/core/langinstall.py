@@ -33,15 +33,15 @@ def releases_url(repo: str) -> str:
     return f"https://api.github.com/repos/{repo}/releases?per_page=10"
 
 
-def pick_release(releases, asset: str = ""):
-    """Dernière release publiée : {version, tag, date, url, name, size} ; None si aucune n'est utilisable.
+def pick_release(releases, asset: str = "", prerelease: bool = False):
+    """Dernière release publiée (les pré-versions seulement si `prerelease`) : {version, tag, date, url, name, size} ; None si aucune n'est utilisable.
 
     Le fichier est le premier .zip joint (qui correspond à `asset`, expression régulière, s'il est donné), sinon
     l'archive du tag fournie par GitHub."""
     if not isinstance(releases, list):
         return None
     for release in releases:
-        if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+        if not isinstance(release, dict) or release.get("draft") or (release.get("prerelease") and not prerelease):
             continue
         tag = str(release.get("tag_name", "")).strip()
         if not tag:
