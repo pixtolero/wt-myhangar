@@ -96,7 +96,10 @@ The Arcade / Realistic / Simulator selector at the top applies to the calculatio
 | **Comparator**<br>[<img src="docs/screenshots/comparator.png" width="400">](docs/screenshots/comparator.png) | **Meta Rating**<br>[<img src="docs/screenshots/meta-rating.png" width="400">](docs/screenshots/meta-rating.png) |
 | **BR HeatMap**<br>[<img src="docs/screenshots/br-heatmap.png" width="400">](docs/screenshots/br-heatmap.png) | **Predictions**<br>[<img src="docs/screenshots/predictions.png" width="400">](docs/screenshots/predictions.png) |
 | **Squad finder**<br>[<img src="docs/screenshots/squad-finder.png" width="400">](docs/screenshots/squad-finder.png) | **Farming**<br>[<img src="docs/screenshots/farming.png" width="400">](docs/screenshots/farming.png) |
-| **Bombing Calculator**<br>[<img src="docs/screenshots/bombing.png" width="400">](docs/screenshots/bombing.png) |  |
+| **Bombing Calculator**<br>[<img src="docs/screenshots/bombing.png" width="400">](docs/screenshots/bombing.png) | **Nation Balance**<br>[<img src="docs/screenshots/nation-balance.png" width="400">](docs/screenshots/nation-balance.png) |
+| **BR changes**<br>[<img src="docs/screenshots/br-changes.png" width="400">](docs/screenshots/br-changes.png) | **Battle History**<br>[<img src="docs/screenshots/battle-history.png" width="400">](docs/screenshots/battle-history.png) |
+| **Sound Mods**<br>[<img src="docs/screenshots/sound-mods.png" width="400">](docs/screenshots/sound-mods.png) | **Localization**<br>[<img src="docs/screenshots/localization.png" width="400">](docs/screenshots/localization.png) |
+| **Sights**<br>[<img src="docs/screenshots/sights.png" width="400">](docs/screenshots/sights.png) |  |
 
 ## Backup
 
