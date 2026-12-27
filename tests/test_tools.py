@@ -388,7 +388,7 @@ class GameModsTest(unittest.TestCase):
                          ["opex", "rcsm", "phmm", "opex-ru", "opex-us", "opex-fr", "opex-de"])
         voices = [m["id"] for m in mods if "voice" in m["tags"]]
         self.assertEqual(voices, ["opex-ru", "opex-us", "opex-fr", "opex-de"])
-        self.assertTrue(all(m["url"].startswith("https://live.warthunder.com/") for m in mods))
+        self.assertTrue(all(m["url"].startswith(("https://live.warthunder.com/", "https://opex-sound-mod.com/")) for m in mods))
         self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="lang")], ["wthlm", "thcd", "scam", "wthat", "ifn1", "designate", "gup-names"])
         self.assertEqual([m["id"] for m in gamemods.load_catalogue(bundled, kind="sights")], ["rastmust", "wojtek-universal", "potatochips-ussr"])
         self.assertEqual(gamemods.load_catalogue(bundled, kind="unknown"), [])
@@ -1277,3 +1277,26 @@ class SightsLayoutTest(_LangBase):
         found = gamemods.sights_accounts(home)
         self.assertEqual([p.parent.name for p in found], ["111", "222"])
         self.assertEqual(gamemods.sights_accounts(home / "none"), [])
+
+
+class DirectDownloadTest(unittest.TestCase):
+    def test_version_from_headers_and_name(self):
+        from wt_myhangar.core import modsource
+        mod = {"download": "https://example.org/OPEX-Overhaul-2-1-5.zip"}
+        heads = lambda url: {"etag": '"abc123"', "last-modified": "Sat, 20 Dec 2026 10:00:00 GMT"}
+        found = modsource.direct(mod, heads)
+        self.assertEqual((found["version"], found["date"], found["key"], found["name"]),
+                         ("2.1.5", "2026-12-20", "abc123", "OPEX-Overhaul-2-1-5.zip"))
+        pack = modsource.direct({"download": "https://example.org/OPEX-Crew-pack-FR.zip"},
+                                lambda url: {"last-modified": "Sat, 20 Dec 2026 10:00:00 GMT", "content-length": "99"})
+        self.assertEqual((pack["version"], pack["key"]), ("", "Sat, 20 Dec 2026 10:00:00 GMT|99"))
+        self.assertIsNone(modsource.direct(mod, lambda url: {}))
+
+    def test_download_must_be_https(self):
+        from wt_myhangar.core import gamemods
+        data = {"sound": [{"id": "a", "name": "A", "download": "http://x/a.zip"},
+                          {"id": "b", "name": "B", "download": "https://x/b.zip"}]}
+        found = gamemods.load_catalogue(data, kind="sound")
+        self.assertEqual([m["download"] for m in found], ["", "https://x/b.zip"])
+        from wt_myhangar.core import modsource
+        self.assertTrue(modsource.available(found[1]))

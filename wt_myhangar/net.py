@@ -52,6 +52,25 @@ def fetch(url: str, max_age: float = DAY, timeout: float = 60) -> bytes:
     return data
 
 
+_HEADS = {}
+
+
+def head(url: str, max_age: float = HOUR, timeout: float = 12) -> dict:
+    """En-têtes d'une requête HEAD, clés en minuscules (mémorisés en mémoire pour `max_age`) ; Unavailable en cas
+    d'échec. Permet de savoir si un fichier a changé sans le télécharger."""
+    saved = _HEADS.get(url)
+    if saved and time.time() - saved[0] < max_age:
+        return saved[1]
+    try:
+        request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            headers = {k.lower(): v for k, v in response.headers.items()}
+    except (urllib.error.URLError, OSError) as error:
+        raise Unavailable(f"{url} : {error}") from error
+    _HEADS[url] = (time.time(), headers)
+    return headers
+
+
 def post_json(url: str, fields: dict, max_age: float = HOUR, timeout: float = 12):
     """Réponse JSON d'un POST « formulaire » (cache d'une heure par défaut). Unavailable si le service ne répond pas
     ou ne renvoie pas du JSON."""

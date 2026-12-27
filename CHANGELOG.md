@@ -24,6 +24,9 @@ All notable changes to My Hangar are listed here. The format follows
 - Mods list: IFN1, DESIGNATE and Girls und Panzer names (localization), a universal tank sight and USSR
   rank VII-VIII sights (sights), all installable from their WT Live post. Localization mods installed from WT Live
   also notice a replaced file, and a file that is not a zip archive (7z, rar) is reported instead of failing.
+- OPEX and its four crew voice packs are installed from the direct zip files of the author's site
+  (opex-sound-mod.com) instead of WT Live; the version comes from the file name and updates are detected from the
+  file's HTTP headers (a `download` field in `mods.json`, https only).
 
 ## [0.14.1] - 2026-12-27
 

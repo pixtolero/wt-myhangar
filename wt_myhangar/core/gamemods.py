@@ -209,6 +209,8 @@ def load_catalogue(bundled, personal=None, kind: str = "sound") -> list:
                     "warning": str(entry.get("warning", "")),
                     "github": str(entry["github"]) if isinstance(entry.get("github"), str)
                               and REPO.match(entry["github"]) else "",
+                    "download": str(entry["download"]) if isinstance(entry.get("download"), str)
+                                and entry["download"].startswith("https://") else "",
                     "prerelease": entry.get("prerelease") is True,
                     "requires": requires(entry.get("requires")),
                     "folder": str(entry.get("folder", "")) if isinstance(entry.get("folder"), str) else "",
