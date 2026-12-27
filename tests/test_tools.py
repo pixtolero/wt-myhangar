@@ -394,7 +394,7 @@ class GameModsTest(unittest.TestCase):
         self.assertEqual(gamemods.load_catalogue(bundled, kind="unknown"), [])
         warned = {m["id"] for kind in ("sound", "lang") for m in gamemods.load_catalogue(bundled, kind=kind)
                   if m["warning"]}
-        self.assertEqual(warned, {"opex", "rcsm", "wthlm", "thcd"})                    # mods qui s'excluent mutuellement
+        self.assertEqual(warned, {"opex", "rcsm", "wthlm", "thcd", "scam", "wthat"})                    # mods qui s'excluent mutuellement
         mine = {"sound": [{"id": "rcsm", "name": "Mine", "config": {"useLoopsForGunSound": True, "bad": [1]}},
                           {"name": "no id"}, "junk"]}
         merged = {m["id"]: m for m in gamemods.load_catalogue(bundled, mine)}
