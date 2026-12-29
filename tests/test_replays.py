@@ -3,6 +3,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from wt_myhangar import replays
 from wt_myhangar.core import matchmaking
@@ -148,6 +149,53 @@ class ReplayTest(unittest.TestCase):
         replays.remove_stale_caches()
         self.assertFalse(any(path.exists() for path in stale))
         self.assertTrue(replays._cache_path(True).exists())               # le cache courant est conservé
+
+    def test_remove_stale_caches_keeps_both_current_caches(self):
+        replays.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        current = [replays._cache_path(False), replays._cache_path(True)]
+        for path in current:
+            path.write_text("{}", encoding="utf-8")
+        stale = [
+            replays.CACHE_DIR / "replays-8.json",
+            replays.CACHE_DIR / "replays-9.json",
+            replays.CACHE_DIR / "replays-9-squadmates.json",
+        ]
+        for path in stale:
+            path.write_text("{}", encoding="utf-8")
+        replays.remove_stale_caches()
+        self.assertFalse(any(path.exists() for path in stale))
+        self.assertTrue(all(path.exists() for path in current))
+
+    def test_remove_stale_caches_handles_missing_directory(self):
+        self.assertFalse(replays.CACHE_DIR.exists())
+        replays.remove_stale_caches()
+        self.assertFalse(replays.CACHE_DIR.exists())
+
+    def test_remove_stale_caches_handles_deletion_errors(self):
+        replays.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        current = replays._cache_path(False)
+        current.write_text("{}", encoding="utf-8")
+        failing = replays.CACHE_DIR / "replays-8.json"
+        removable = replays.CACHE_DIR / "replays-9.json"
+        for path in (failing, removable):
+            path.write_text("{}", encoding="utf-8")
+
+        real_unlink = Path.unlink
+        attempted = []
+
+        def unlink_with_error(path, missing_ok=False):
+            attempted.append(path)
+            if path == failing:
+                raise OSError("permission denied")
+            return real_unlink(path, missing_ok=missing_ok)
+
+        with patch.object(Path, "unlink", autospec=True, side_effect=unlink_with_error):
+            replays.remove_stale_caches()
+
+        self.assertCountEqual(attempted, [failing, removable])
+        self.assertTrue(failing.exists())
+        self.assertFalse(removable.exists())
+        self.assertTrue(current.exists())
 
     def test_scan_rebuilds_bad_cache_and_prunes_deleted_files(self):
         path = Path(self.folder.name) / "a.wrpl"
