@@ -7,6 +7,9 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- French translation: the app now addresses you with "vous" everywhere, and uses "lineup" consistently.
+
 ## [0.16.0] - 2026-12-29
 
 ### Added
