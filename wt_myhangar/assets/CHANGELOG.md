@@ -7,7 +7,10 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-29
+
 ### Added
+- Ctrl+K (or the magnifier in the header) searches a vehicle from any tab and opens its sheet.
 - Home tab: next update and sales, BR changes to review, current grind, mod updates and what is new in the
   installed version.
 - Setup assistant at the first launch (also in the main menu): language, game mode, game folder and garage.

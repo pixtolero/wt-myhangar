@@ -123,7 +123,7 @@ The Arcade / Realistic / Simulator selector at the top applies to the calculatio
 | **Bombing Calculator**<br>[<img src="docs/screenshots/bombing.png" width="400">](docs/screenshots/bombing.png) | **Nation Balance**<br>[<img src="docs/screenshots/nation-balance.png" width="400">](docs/screenshots/nation-balance.png) |
 | **BR changes**<br>[<img src="docs/screenshots/br-changes.png" width="400">](docs/screenshots/br-changes.png) | **Battle History**<br>[<img src="docs/screenshots/battle-history.png" width="400">](docs/screenshots/battle-history.png) |
 | **Sound Mods**<br>[<img src="docs/screenshots/sound-mods.png" width="400">](docs/screenshots/sound-mods.png) | **Localization**<br>[<img src="docs/screenshots/localization.png" width="400">](docs/screenshots/localization.png) |
-| **Sights**<br>[<img src="docs/screenshots/sights.png" width="400">](docs/screenshots/sights.png) |  |
+| **Sights**<br>[<img src="docs/screenshots/sights.png" width="400">](docs/screenshots/sights.png) | **Home**<br>[<img src="docs/screenshots/home.png" width="400">](docs/screenshots/home.png) |
 
 ## Backup
 

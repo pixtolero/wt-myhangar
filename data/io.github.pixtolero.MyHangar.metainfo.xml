@@ -69,6 +69,10 @@
   </recommends>
 
   <screenshots>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/home.png</image>
+      <caption>Home: what is coming next and your current grind</caption>
+    </screenshot>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/pixtolero/wt-myhangar/main/docs/screenshots/grind-path.png</image>
       <caption>Grind: the cheapest research path to a vehicle</caption>
@@ -112,6 +116,13 @@
   </screenshots>
 
   <releases>
+    <release version="0.16.0" date="2026-12-29">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.16.0</url>
+      <description>
+        <p>Home tab, setup assistant, vehicle sheet and vehicle search (Ctrl+K), foldable sidebar with favourites,
+        remembered filters and a colour-blind friendly BR heat map.</p>
+      </description>
+    </release>
     <release version="0.15.0" date="2026-12-27">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.15.0</url>
       <description>

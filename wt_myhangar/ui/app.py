@@ -32,7 +32,7 @@ from .roster_page import RosterPage
 from .home_page import HomePage
 from .predict_page import PredictPage, load as load_news, sales_catalogue
 from .squadron_page import SquadronPage
-from . import welcome
+from . import vehicle_search, welcome
 from .widgets import Combo, action_row, run_async, switch
 
 # Sidebar sections, in display order: (title, pages).
@@ -119,6 +119,7 @@ class Window(Adw.ApplicationWindow):
         side_header = Adw.HeaderBar(title_widget=Adw.WindowTitle(
             title="My Hangar", subtitle=f"v{__version__}"))
         menu = Gio.Menu()
+        menu.append(tr("Search a vehicle"), "win.find-vehicle")
         menu.append(tr("Refresh data"), "app.refresh")
         menu.append(tr("Check for updates"), "app.check-updates")
         menu.append(tr("Export my data…"), "app.export-data")
@@ -152,6 +153,9 @@ class Window(Adw.ApplicationWindow):
         refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Refresh data"))
         refresh.connect("clicked", lambda _b: self.load_data(force=True))
         header.pack_end(refresh)
+        find_button = Gtk.Button(icon_name="edit-find-symbolic", action_name="win.find-vehicle",
+                                 tooltip_text=tr("Search a vehicle (Ctrl+K)"))
+        header.pack_end(find_button)
         self.spinner = Gtk.Spinner()
         header.pack_end(self.spinner)
         self.toasts = Adw.ToastOverlay(child=self.stack)
@@ -170,6 +174,7 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self.split)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 700sp"))
         narrow.add_setter(self.split, "collapsed", True)
+        narrow.add_setter(find_button, "visible", False)   # menu principal et Ctrl+K
         narrow.add_setter(refresh, "visible", False)   # « Refresh data » reste dans le menu principal
         self.add_breakpoint(narrow)
 
@@ -181,6 +186,10 @@ class Window(Adw.ApplicationWindow):
         action.connect("activate", lambda *_: self.search_bar.set_search_mode(not self.search_bar.get_search_mode()))
         self.add_action(action)
         app.set_accels_for_action("win.search", ["<Control>f"])
+        find = Gio.SimpleAction.new("find-vehicle", None)
+        find.connect("activate", lambda *_: vehicle_search.present(self))
+        self.add_action(find)
+        app.set_accels_for_action("win.find-vehicle", ["<Control>k"])
 
         self.sidebar.connect("row-selected", self.row_selected)
         self.sidebar.connect("row-activated", self.row_activated)
