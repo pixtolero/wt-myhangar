@@ -4,14 +4,16 @@
 .target { background: @accent_bg_color; color: @accent_fg_color; }
 .tree-cell { padding: 4px; }
 .heat { min-width: 30px; min-height: 36px; padding: 4px; color: white; font-size: 1.15em; }
-.heat-0 { background: #a51d2d; }
-.heat-1 { background: #c64600; }
-.heat-2 { background: #b35c00; }
-.heat-3 { background: #986a00; }
-.heat-4 { background: #7a7500; }
-.heat-5 { background: #5b7d0c; }
-.heat-6 { background: #2f8020; }
-.heat-7 { background: #176b36; }
+.heat-0 { background: #8c3b00; }
+.heat-1 { background: #a44b00; }
+.heat-2 { background: #93611c; }
+.heat-3 { background: #766650; }
+.heat-4 { background: #576b7f; }
+.heat-5 { background: #3a6c9e; }
+.heat-6 { background: #1f5c9f; }
+.heat-7 { background: #0c4688; }
+.heat.faded { opacity: 0.2; }
+.heat-key { padding: 2px 8px; border-radius: 6px; color: white; font-size: small; }
 .heat.chosen { box-shadow: 0 0 0 3px @accent_color; }
 .mm-0 { color: @success_color; }
 .mm-1 { color: @warning_color; }

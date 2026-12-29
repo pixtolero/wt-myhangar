@@ -8,10 +8,14 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- Farming: a "Break-even" panel gives, for one of the ranked vehicles, the net Silver Lions per battle and the
-  number of battles needed to earn back its purchase price.
+- Vehicle sheet: clicking a vehicle row in any tab opens its battle ratings, costs, community averages (including
+  the battles needed to earn back its Silver Lion price), with buttons to add it to the garage or compare it.
 - Predictions: when ThunderAPI reports a dev server version newer than the current game version, it is shown next
   to the estimates.
+
+### Changed
+- BR HeatMap: a colour scale from orange to blue, readable with red-green colour blindness, and a legend whose
+  colours highlight the matching cells on hover.
 
 ## [0.15.0] - 2026-12-27
 

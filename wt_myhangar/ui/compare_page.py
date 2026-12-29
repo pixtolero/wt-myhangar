@@ -161,6 +161,14 @@ class ComparePage(Page):
             return
         self.fill_sides()
 
+    def preselect(self, vehicle):
+        """Place ce véhicule du côté A (depuis sa fiche)."""
+        self.category.select("ships" if vehicle.branch == "boats" else vehicle.branch)
+        side = self.sides[0]
+        side.nation.select(vehicle.nation)
+        side.fill()
+        side.vehicle.select(vehicle.id)
+
     def fill_sides(self):
         self.ready = False
         for side in self.sides:

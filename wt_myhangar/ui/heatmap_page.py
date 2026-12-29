@@ -31,6 +31,9 @@ class HeatmapPage(Page):
         scroller = Gtk.ScrolledWindow(child=self.grid, propagate_natural_height=True,
                                       vscrollbar_policy=Gtk.PolicyType.NEVER)
         self.group = self.add(tr("Strength by nation and BR bracket"), scroller)
+        self.legend = Gtk.Box(spacing=4, halign=Gtk.Align.CENTER, margin_top=12)
+        self.group.add(self.legend)
+        self.cells = []                      # (niveau, bouton)
         self.detail = Rows()
         self.detail_group = self.add(tr("Details"), self.detail)
         links = [Gtk.LinkButton(uri="https://github.com/ControlNet/wt-data-project.data", label=tr("Project")),
@@ -76,6 +79,29 @@ class HeatmapPage(Page):
 
         run_async(work, done, failed)
 
+    def fill_legend(self, low, high, visible):
+        """Une pastille par couleur, avec son score ; la survoler met ses cases en évidence."""
+        while child := self.legend.get_first_child():
+            self.legend.remove(child)
+        self.legend.set_visible(visible)
+        digits = 0 if high - low >= LEVELS else 1          # sinon des pastilles auraient la même valeur
+        for level in range(LEVELS):
+            value = low + (high - low) * level / (LEVELS - 1)
+            key = Gtk.Label(label=f"{value:.{digits}f}", css_classes=["heat-key", f"heat-{level}", "numeric"],
+                            tooltip_text=tr("Highlight these cells"))
+            motion = Gtk.EventControllerMotion()
+            motion.connect("enter", lambda _c, _x, _y, wanted=level: self.highlight(wanted))
+            motion.connect("leave", lambda _c: self.highlight(None))
+            key.add_controller(motion)
+            self.legend.append(key)
+
+    def highlight(self, wanted):
+        for level, button in self.cells:
+            if wanted is None or level == wanted:
+                button.remove_css_class("faded")
+            else:
+                button.add_css_class("faded")
+
     def refresh(self):
         data = self.ctx.data
         if not data:
@@ -88,7 +114,7 @@ class HeatmapPage(Page):
         while child := self.grid.get_first_child():
             self.grid.remove(child)
         if cells:
-            text = (tr("Average of the 5 best meta scores in each cell: from red (weak) to green (strong)")
+            text = (tr("Average of the 5 best meta scores in each cell: from orange (weak) to blue (strong)")
                     + " · " + tr("Daily statistics: {date}", date=month))
         else:
             text = (tr("Loading…") if mode in self.loading else
@@ -101,6 +127,8 @@ class HeatmapPage(Page):
             self.grid.attach(Gtk.Label(label=str(br), css_classes=["heading"]), column, 0, 1, 1)
         low = min((c[0] for c in cells.values()), default=0)
         high = max((c[0] for c in cells.values()), default=100)
+        self.fill_legend(low, high, bool(cells))
+        self.cells = []
         for row, nation in enumerate(nations, 1):
             self.grid.attach(Gtk.Label(label=tr(NATIONS[nation]), xalign=0), 0, row, 1, 1)
             for column, br in enumerate(brackets, 1):
@@ -115,6 +143,7 @@ class HeatmapPage(Page):
                     button.add_css_class("chosen")
                 button.connect("clicked", lambda _b, k=(nation, br): self.select(k))
                 self.grid.attach(button, column, row, 1, 1)
+                self.cells.append((level, button))
         cell = cells.get(self.selected)
         self.detail_group.set_visible(bool(cell))
         if cell:

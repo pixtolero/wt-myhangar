@@ -185,10 +185,17 @@ def switch(title, active, on_change, subtitle=""):
     return row
 
 
+def _open_sheet(row, vehicle_id):
+    from .vehicle_sheet import present        # import tardif : la fiche utilise ce module
+    present(row, vehicle_id)
+
+
 def action_row(title, subtitle="", suffix=None, vehicle=None):
     row = Adw.ActionRow(use_markup=False)
     if vehicle is not None:
         row.add_prefix(Thumbnail(vehicle.id))
+        row.set_activatable(True)
+        row.connect("activated", _open_sheet, vehicle.id)
     row.set_title(title)
     row.set_subtitle(subtitle)
     if suffix is not None:

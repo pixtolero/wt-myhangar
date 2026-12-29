@@ -99,7 +99,7 @@ already loaded. Your garage and trackers are stored in
 | Comparator | Two vehicles side by side (tanks, aircraft, helicopters, ships): speed, mass, base armour, rate of fire, plus a penetration calculator (game tables, HEAT, DeMarre, Lanz-Odermatt) — an estimate without ricochet or composite armour |
 | Squad finder | Writes an announcement (nation, BR, mode, time, language) to paste into Discord or the in-game chat |
 | Planner | Event and battle pass tracking: points per day, ahead or behind schedule |
-| Farming | Ranking by RP/h or net SL/h, battles needed to earn back a vehicle |
+| Farming | Ranking by RP/h or net SL/h |
 | Squadron vehicles | Progress and expected unlock date from your activity |
 | Meta Rating | Score out of 100 against vehicles within BR ± 1.0 |
 | BR HeatMap | Nation strength by BR bracket |

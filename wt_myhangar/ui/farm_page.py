@@ -29,14 +29,10 @@ class FarmPage(Page):
         self.mine = False
         self.add(tr("Filters"), self.sort, self.nation, self.branch, self.kind,
                  switch(tr("Only my garage"), False, self.set_mine))
-        self.shown, self.pick = {}, Combo(tr("Vehicle"), [], None, lambda _k: self.show_break_even(), search=True)
-        self.even = Rows()
-        self.even.set_margin_top(12)
-        self.add(tr("Break-even"), self.pick, self.even,
-                 description=tr("How many battles it takes to earn back the purchase price"))
         self.results = Rows()
         self.add(tr("Best vehicles"), self.results,
-                 description=tr("Actual community averages per battle; net SL = earnings minus repairs"))
+                 description=tr("Actual community averages per battle; net SL = earnings minus repairs") + " · "
+                 + tr("Click a vehicle for details"))
 
     def set_mine(self, value):
         self.mine = value
@@ -66,26 +62,3 @@ class FarmPage(Page):
                 per_hour(r), vehicle=r['vehicle'])
              for index, r in enumerate(rows[:40], 1)],
             tr("No statistics for these filters."))
-        self.shown = {r["vehicle"].id: r for r in rows[:40]}
-        self.pick.set_items([(r["vehicle"].id, f"{index}. {r['vehicle'].name}")
-                             for index, r in enumerate(rows[:40], 1)], self.pick.key)
-        self.show_break_even()
-
-    def show_break_even(self):
-        row = self.shown.get(self.pick.key)
-        if not row:
-            self.even.fill([], tr("No statistics for these filters."))
-            return
-        vehicle = row["vehicle"]
-        lines = [action_row(tr("Net Silver Lions per battle"), tr("Earnings minus average repairs"),
-                            Gtk.Label(label=fmt(row["net_sl"]), css_classes=["numeric"]))]
-        battles = rewards.break_even(vehicle.sl, row["net_sl"])
-        if vehicle.sl:
-            lines.append(action_row(
-                tr("Battles to earn back the purchase price"),
-                tr("Purchase price: {price} SL", price=fmt(vehicle.sl)),
-                Gtk.Label(label=fmt(battles) if battles else "—", css_classes=["numeric"])))
-        else:
-            lines.append(action_row(tr("Battles to earn back the purchase price"),
-                                    tr("This vehicle is not bought with Silver Lions")))
-        self.even.fill(lines)
