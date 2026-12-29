@@ -1,5 +1,6 @@
 """Petites briques réutilisées par les onglets."""
 import threading
+from pathlib import Path
 
 from ..i18n import tr
 from ..thumbs import loader
@@ -60,6 +61,27 @@ def _trim(pixbuf):
     return pixbuf.new_subpixbuf(left, rows[0], right - left, rows[-1] + 1 - rows[0])
 
 
+ICONS_DIR = Path(__file__).parents[1] / "assets" / "icons" / "hicolor" / "scalable" / "actions"
+
+
+def placeholder(branch: str, width: int, height: int):
+    """Silhouette grise du type de véhicule, au centre d'un cadre transparent ; cadre vide si on ne peut pas."""
+    frame = _canvas(width, height)
+    name = "ships" if branch == "boats" else branch
+    try:
+        svg = (ICONS_DIR / f"myhangar-{name}-symbolic.svg").read_bytes()
+        size = round(height * 0.7)
+        # Gris moyen translucide : lisible sur fond clair comme sur fond sombre.
+        svg = svg.replace(b'fill="#222222"', b'fill="#808080" fill-opacity="0.45"')
+        stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg))
+        icon = GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, size, size, True, None)
+    except (OSError, GLib.Error):
+        return frame
+    icon.copy_area(0, 0, icon.get_width(), icon.get_height(), frame,
+                   (width - icon.get_width()) // 2, (height - icon.get_height()) // 2)
+    return frame
+
+
 def select_folder(widget, initial: str, chosen, title: str = "") -> None:
     """Dialogue de choix d'un dossier ; `chosen(chemin)` n'est pas appelée s'il est fermé."""
     dialog = Gtk.FileDialog(title=title or tr("War Thunder replay folder"))
@@ -77,15 +99,15 @@ def select_folder(widget, initial: str, chosen, title: str = "") -> None:
 
 
 class Thumbnail(Gtk.Picture):
-    """Vignette d'un véhicule, chargée quand elle devient visible ; vide si indisponible."""
+    """Vignette d'un véhicule, chargée quand elle devient visible ; silhouette du type si indisponible."""
 
-    def __init__(self, unit, width=128, height=56):
+    def __init__(self, unit, width=128, height=56, branch=""):
         super().__init__(can_shrink=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.set_size_request(width, height)
         self._key = (unit, width, height)
         self._asked = False
         # Même taille avant et après chargement : les lignes restent alignées.
-        self.set_paintable(Gdk.Texture.new_for_pixbuf(_canvas(width, height)))
+        self.set_paintable(Gdk.Texture.new_for_pixbuf(placeholder(branch, width, height)))
         self.connect("map", self._load)
 
     def do_measure(self, orientation, for_size):
@@ -240,7 +262,7 @@ def _open_sheet(row, vehicle_id):
 def action_row(title, subtitle="", suffix=None, vehicle=None):
     row = Adw.ActionRow(use_markup=False)
     if vehicle is not None:
-        row.add_prefix(Thumbnail(vehicle.id))
+        row.add_prefix(Thumbnail(vehicle.id, branch=vehicle.branch))
         row.set_activatable(True)
         row.connect("activated", _open_sheet, vehicle.id)
     row.set_title(title)

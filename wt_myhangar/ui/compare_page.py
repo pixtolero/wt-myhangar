@@ -85,7 +85,7 @@ class Side(Gtk.Box):
         self.ticket += 1
         ticket = self.ticket
         self.sheet, self.error = None, ""
-        self.picture.set_child(Thumbnail(unit.id, 200, 90) if unit else None)
+        self.picture.set_child(Thumbnail(unit.id, 200, 90, unit.branch) if unit else None)
 
         def done(sheet):
             if ticket == self.ticket:

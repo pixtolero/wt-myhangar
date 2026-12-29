@@ -53,7 +53,7 @@ def plan_text(bases, names):
 
 class BombingPage(Page):
     title = N_("Bombing Calculator")
-    icon = "weather-severe-alert-symbolic"
+    icon = "myhangar-bomb-symbolic"
     needs_game_data = False
 
     def __init__(self, ctx):

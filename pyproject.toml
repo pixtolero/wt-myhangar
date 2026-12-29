@@ -18,4 +18,4 @@ wt-myhangar = "wt_myhangar.__main__:run"
 include = ["wt_myhangar*"]
 
 [tool.setuptools.package-data]
-wt_myhangar = ["assets/*.json", "assets/i18n/*.json", "assets/*.txt", "ui/*.css", "assets/icons/hicolor/*/apps/*.svg"]
+wt_myhangar = ["assets/*.json", "assets/i18n/*.json", "assets/*.txt", "ui/*.css", "assets/icons/hicolor/*/apps/*.svg", "assets/icons/hicolor/scalable/actions/*.svg"]

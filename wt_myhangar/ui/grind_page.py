@@ -373,7 +373,7 @@ class GrindPage(Page):
                 label = Gtk.Label(label=f"{mark}{v.name}", ellipsize=Pango.EllipsizeMode.END,
                                   width_chars=9, max_width_chars=9)
                 content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-                content.append(Thumbnail(v.id, 104, 52))
+                content.append(Thumbnail(v.id, 104, 52, v.branch))
                 content.append(label)
                 button = Gtk.ToggleButton(child=content, active=v.id in owned or v.reserve,
                                           sensitive=not v.reserve)

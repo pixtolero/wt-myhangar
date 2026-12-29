@@ -48,7 +48,7 @@ def present(widget, vehicle_id: str) -> None:
         return
     body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=12, margin_bottom=18,
                    margin_start=18, margin_end=18)
-    body.append(Thumbnail(vehicle.id, 320, 140))
+    body.append(Thumbnail(vehicle.id, 320, 140, vehicle.branch))
     body.append(Gtk.Label(
         label=f"{tr(NATIONS[vehicle.nation])} · " + tr("Rank {rank}", rank=ROMAN[vehicle.rank])
         + f" · {tr(KINDS[vehicle.kind])}", wrap=True, css_classes=["dim-label"]))

@@ -14,6 +14,9 @@ All notable changes to My Hangar are listed here. The format follows
   to the estimates.
 
 ### Changed
+- A vehicle without a thumbnail (offline, for instance) shows a silhouette of its type instead of a blank space,
+  and the Bombing Calculator has its own icon.
+- Style sheet: rules GTK rejected or nothing used are gone, so the app starts without CSS warnings.
 - Farming: the filters fit on one line, so the ranking is visible at once.
 - The filters of the tabs are remembered from one session to the next.
 - Sidebar: categories can be folded, and the star in the header pins a tab to a "Favourites" section at the top.
