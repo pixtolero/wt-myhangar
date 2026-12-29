@@ -9,9 +9,7 @@ All notable changes to My Hangar are listed here. The format follows
 
 ### Added
 - Farming: a "Break-even" panel gives, for one of the ranked vehicles, the net Silver Lions per battle and the
-  number of battles needed to earn back its purchase price. When ThunderAPI (an optional, unofficial service, no
-  account) answers, it adds the battle length, net SL per minute, the repair cost with all upgrades and the free
-  repair time.
+  number of battles needed to earn back its purchase price.
 - Predictions: when ThunderAPI reports a dev server version newer than the current game version, it is shown next
   to the estimates.
 

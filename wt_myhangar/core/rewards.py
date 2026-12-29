@@ -47,3 +47,10 @@ def farm_rows(data, stats: dict, mode: int, vehicles, minutes_for) -> list:
         rows.append({"vehicle": v, "rp": row["rp"], "sl": row["sl"], "net_sl": row["sl"] - repair,
                      "rp_hour": row["rp"] * per_hour, "sl_hour": (row["sl"] - repair) * per_hour})
     return rows
+
+
+def break_even(price, net_per_battle):
+    """Combats nécessaires pour rembourser le prix d'achat ; None si le véhicule ne rapporte rien."""
+    if not price or not net_per_battle or net_per_battle <= 0:
+        return None
+    return price / net_per_battle
