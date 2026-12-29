@@ -87,6 +87,7 @@ already loaded. Your garage and trackers are stored in
 
 | Tab | What it does |
 |---|---|
+| Home | Next update and sales, BR changes, current grind, mod updates, what is new in the app |
 | Grind | Cheapest RP path to a vehicle, rank prerequisites included; battles, hours, end date; clickable tree to enter your garage; a **Compare** view puts two goals side by side; the RP you enter are logged (one point per day) and plotted against the planned pace |
 | My garage | Import the vehicles you played from your replays, remove them |
 | Nation Balance | Share of each tech tree you own by nation, branch and rank; trees to strengthen and the next vehicle to research |

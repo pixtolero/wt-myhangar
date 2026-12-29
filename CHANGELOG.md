@@ -8,6 +8,9 @@ All notable changes to My Hangar are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Home tab: next update and sales, BR changes to review, current grind, mod updates and what is new in the
+  installed version.
+- Setup assistant at the first launch (also in the main menu): language, game mode, game folder and garage.
 - Vehicle sheet: clicking a vehicle row in any tab opens its battle ratings, costs, community averages (including
   the battles needed to earn back its Silver Lion price), with buttons to add it to the garage or compare it.
 - Predictions: when ThunderAPI reports a dev server version newer than the current game version, it is shown next
@@ -22,6 +25,9 @@ All notable changes to My Hangar are listed here. The format follows
 - Sidebar: categories can be folded, and the star in the header pins a tab to a "Favourites" section at the top.
 - BR HeatMap: a colour scale from orange to blue, readable with red-green colour blindness, and a legend whose
   colours highlight the matching cells on hover.
+
+### Fixed
+- Squadron vehicles and Planner: the progress bars were invisible.
 
 ## [0.15.0] - 2026-12-27
 

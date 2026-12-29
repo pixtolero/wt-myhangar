@@ -25,6 +25,7 @@ levelbar.mm-2 block.filled { background: mix(@warning_color, @error_color, 0.55)
 levelbar.mm-3 block.filled { background: @error_color; }
 progressbar.compact trough { min-width: 70px; }
 progressbar.compact { min-width: 70px; }
+progressbar.compact trough, progressbar.compact progress { min-height: 8px; }
 .news-badge { background: @accent_bg_color; color: @accent_fg_color; border-radius: 99px;
   padding: 0 7px; font-size: small; font-weight: bold; }
 

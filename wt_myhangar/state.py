@@ -53,6 +53,7 @@ class State:
     def __init__(self, path=None):
         self.path = path or DATA_DIR / "state.json"
         self.data = json.loads(json.dumps(DEFAULTS))
+        self.fresh = not self.path.exists()          # tout premier lancement : on propose l'assistant
         if self.path.exists():
             try:
                 saved = json.loads(self.path.read_text(encoding="utf-8"))

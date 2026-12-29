@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import APP_ID, __version__, gamedata, i18n, net, replays, stats
 from ..config import ASSETS_DIR, DATA_DIR, RELEASES_API
-from ..core import alerts, appupdate, backup, brchanges, gamemods, history, langinstall, meta, modsource, packs, predict, recap, sales
+from ..core import alerts, appupdate, backup, brchanges, history, meta, modupdates, predict, recap, sales
 from ..i18n import N_, tr
 from ..state import State
 from .. import autostart
@@ -29,17 +29,20 @@ from .matchmaking_page import MatchmakingPage
 from .meta_page import MetaPage
 from .planner_page import PlannerPage
 from .roster_page import RosterPage
+from .home_page import HomePage
 from .predict_page import PredictPage, load as load_news, sales_catalogue
 from .squadron_page import SquadronPage
+from . import welcome
 from .widgets import Combo, action_row, run_async, switch
 
 # Sidebar sections, in display order: (title, pages).
-SECTIONS = [(N_("Progression"), ["grind", "garage", "balance", "roster", "changes", "squadron", "planner"]),
+SECTIONS = [("", ["home"]),
+            (N_("Progression"), ["grind", "garage", "balance", "roster", "changes", "squadron", "planner"]),
             (N_("Analysis"), ["matchmaking", "history", "statistics", "compare"]),
             (N_("Community"), ["meta", "heatmap", "predictions", "lfg"]),
             (N_("Tools"), ["farming", "bombing"]),
             (N_("Mods"), ["sound", "lang", "sights"])]
-_CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": MatchmakingPage, "roster": RosterPage,
+_CLASSES = {"home": HomePage, "grind": GrindPage, "garage": GaragePage, "matchmaking": MatchmakingPage, "roster": RosterPage,
             "statistics": CareerPage, "compare": ComparePage, "lfg": LfgPage, "planner": PlannerPage,
             "farming": FarmPage, "squadron": SquadronPage, "meta": MetaPage, "heatmap": HeatmapPage,
             "bombing": BombingPage, "predictions": PredictPage, "balance": BalancePage,
@@ -84,7 +87,7 @@ class Window(Adw.ApplicationWindow):
         app.apply_scheme(self.ctx.state["scheme"])
         app.apply_background(self.ctx.state)
         self.connect("close-request", self.close_requested)
-        self.pages, self.current, self.badges = {}, "grind", {}
+        self.pages, self.current, self.badges = {}, "home", {}
         self.news_ids, self.announced = [], set()
         self.load_id = 0
         self.data_load_id = 0
@@ -120,6 +123,7 @@ class Window(Adw.ApplicationWindow):
         menu.append(tr("Check for updates"), "app.check-updates")
         menu.append(tr("Export my data…"), "app.export-data")
         menu.append(tr("Import my data…"), "app.import-data")
+        menu.append(tr("Setup assistant"), "app.welcome")
         menu.append(tr("Preferences"), "app.preferences")
         menu.append(tr("About My Hangar"), "app.about")
         menu.append(tr("Quit"), "app.quit")
@@ -159,7 +163,7 @@ class Window(Adw.ApplicationWindow):
         content.add_top_bar(self.update_banner)
         content.set_content(self.toasts)
 
-        self.content_page = Adw.NavigationPage(title=tr("Grind"), child=content)
+        self.content_page = Adw.NavigationPage(title=tr("Home"), child=content)
         self.split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=220)
         self.split.set_sidebar(Adw.NavigationPage(title="My Hangar", child=side))
         self.split.set_content(self.content_page)
@@ -196,21 +200,23 @@ class Window(Adw.ApplicationWindow):
 
     def sidebar_sections(self) -> list:
         """Catégories à afficher ; les onglets épinglés passent dans « Favoris », en tête."""
-        pinned = [k for k in self.ctx.state["favorites"] if k in self.pages]
+        pinned = [k for k in self.ctx.state["favorites"] if k in self.pages and k != "home"]
         rest = [(title, [k for k in keys if k not in pinned]) for title, keys in SECTIONS]
-        return [(title, keys) for title, keys in [(FAVORITES, pinned), *rest] if keys]
+        home, *others = rest                         # l'accueil reste en tête, sans titre de catégorie
+        return [(title, keys) for title, keys in [home, (FAVORITES, pinned), *others] if keys]
 
     def fill_sidebar(self):
         self.sidebar.remove_all()
         self.headers, self.section_of = {}, {}
         for title, keys in self.sidebar_sections():
-            arrow = Gtk.Image()
-            box = Gtk.Box(spacing=6, margin_top=10, margin_bottom=2)
-            box.append(Gtk.Label(label=tr(title), xalign=0, hexpand=True, css_classes=["caption-heading", "dim-label"]))
-            box.append(arrow)
-            header = Gtk.ListBoxRow(child=box, name=f"section:{title}", selectable=False)
-            self.headers[title] = (header, arrow)
-            self.sidebar.append(header)
+            if title:
+                arrow = Gtk.Image()
+                box = Gtk.Box(spacing=6, margin_top=10, margin_bottom=2)
+                box.append(Gtk.Label(label=tr(title), xalign=0, hexpand=True, css_classes=["caption-heading", "dim-label"]))
+                box.append(arrow)
+                header = Gtk.ListBoxRow(child=box, name=f"section:{title}", selectable=False)
+                self.headers[title] = (header, arrow)
+                self.sidebar.append(header)
             for key in keys:
                 self.section_of[key] = title
                 self.sidebar.append(self.page_rows[key])
@@ -239,6 +245,7 @@ class Window(Adw.ApplicationWindow):
         self.update_pin()
 
     def update_pin(self):
+        self.pin.set_visible(self.current != "home")
         pinned = self.current in self.ctx.state["favorites"]
         self.pin.set_icon_name("starred-symbolic" if pinned else "non-starred-symbolic")
         self.pin.set_tooltip_text(tr("Remove from favourites") if pinned else tr("Add to favourites"))
@@ -458,34 +465,12 @@ class Window(Adw.ApplicationWindow):
         state = self.ctx.state
         if not state["mod_alerts"] or not state["notify"]:
             return
-        folder = gamemods.find_game(state["game_dir"])
-        catalogue = {kind: {m["id"]: m for m in gamemods.load_catalogue(
-            read_json(ASSETS_DIR / "mods.json"), read_json(DATA_DIR / "mods.json"), kind)} for kind in ("lang", "sound", "sights")}
-        installed = []
-        manifest = langinstall.read_manifest(folder) if folder else None
-        if manifest and manifest["mod"] in catalogue["lang"]:
-            installed.append((catalogue["lang"][manifest["mod"]], manifest))
-        for kind in ("sound", "sights"):
-            for mod_id, made in packs.read_all(DATA_DIR / "pack-installs" / kind).items():
-                if mod_id in catalogue[kind]:
-                    installed.append((catalogue[kind][mod_id], made))
-        installed = [(m, x) for m, x in installed if modsource.available(m)]
+        installed = modupdates.installed(state["game_dir"])
         if not installed:
             return
 
-        def work():
-            found = []
-            for mod, made in installed:
-                try:
-                    found.append((mod, made, modsource.latest(mod)))
-                except (net.Unavailable, ValueError):
-                    pass
-            return found
-
         def done(found):
-            for mod, made, release in found:
-                if not release or langinstall.state_of(made, release) != "update":
-                    continue
+            for kind, mod, release in found:
                 key = f"{mod['id']}|{release['key'] or release['version']}"
                 if key in state["mods_seen"]:
                     continue
@@ -494,11 +479,10 @@ class Window(Adw.ApplicationWindow):
                 note.set_body(tr("{name}: version {version} is available.", name=mod["name"],
                                  version=release["version"] or release["date"]))
                 note.set_icon(Gio.ThemedIcon.new(APP_ID))
-                note.set_default_action("app.show-localization" if mod["id"] in catalogue["lang"] else
-                                        "app.show-sound" if mod["id"] in catalogue["sound"] else "app.show-sights")
+                note.set_default_action("app.show-localization" if kind == "lang" else f"app.show-{kind}")
                 self.get_application().send_notification(f"mod-{key}", note)
 
-        run_async(work, done, lambda _e: None)
+        run_async(lambda: modupdates.updates(installed), done, lambda _e: None)
 
     def check_sales(self):
         """Notifie, une seule fois, qu'une solde est attendue dans les 3 prochains jours (estimation)."""
@@ -755,6 +739,7 @@ class Application(Adw.Application):
                                        ("show-localization", self.show_localization, []),
                                        ("show-sound", self.show_sound, []),
                                        ("show-sights", self.show_sights, []),
+                                       ("welcome", lambda *_: welcome.present(self.window(), self), []),
                                        ("check-updates", self.check_updates, []),
                                        ("open-release", self.open_release, []),
                                        ("export-data", self.export_data, []),
@@ -881,6 +866,9 @@ class Application(Adw.Application):
                 self.start_hidden = False           # lancé au démarrage de la session : reste caché
                 return
         window.present()
+        if window.ctx.state.fresh:
+            window.ctx.state.fresh = False
+            GLib.timeout_add(250, lambda: welcome.present(window, self) and False)
 
     # ---- Arrière-plan et zone de notification
     def should_hide(self) -> bool:
@@ -1075,6 +1063,7 @@ class Application(Adw.Application):
             # Un court délai : une boîte de dialogue présentée avant que la nouvelle fenêtre soit affichée
             # reste invisible.
             GLib.timeout_add(250, lambda: self.preferences() and False)
+        return window
 
     def about(self, *_):
         info = dict(application_name="My Hangar", application_icon=APP_ID, version=__version__,
