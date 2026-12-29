@@ -99,7 +99,7 @@ already loaded. Your garage and trackers are stored in
 | Comparator | Two vehicles side by side (tanks, aircraft, helicopters, ships): speed, mass, base armour, rate of fire, plus a penetration calculator (game tables, HEAT, DeMarre, Lanz-Odermatt) — an estimate without ricochet or composite armour |
 | Squad finder | Writes an announcement (nation, BR, mode, time, language) to paste into Discord or the in-game chat |
 | Planner | Event and battle pass tracking: points per day, ahead or behind schedule |
-| Farming | Ranking by RP/h or net SL/h |
+| Farming | Ranking by RP/h or net SL/h, battles needed to earn back a vehicle |
 | Squadron vehicles | Progress and expected unlock date from your activity |
 | Meta Rating | Score out of 100 against vehicles within BR ± 1.0 |
 | BR HeatMap | Nation strength by BR bracket |
@@ -213,6 +213,7 @@ or `Fatal Python error`).
 | [War Thunder Vehicles API](https://github.com/Sgambe33/WarThunder-Vehicles-API) | thumbnails | code GPL-3.0; images are Gaijin's property |
 | [Calendar of sales by gszabi99 and r/Warthunder](https://www.reddit.com/r/Warthunder/comments/1sztsow/war_thunder_calendar_of_sales_2026/) | past sale dates and offers (Predictions, "Next sales"), file `assets/sales.json` | licence not stated |
 | [WT spreadsheet by gszabi99 – Updates](https://docs.google.com/spreadsheets/d/1tLfjD1qd828sre0NWrgO5snCdnZOvCyF4cRG2AQ6EGo) | update release dates (Predictions windows), file `assets/updates.json` | licence not stated |
+| [ThunderAPI](https://thunderapi.mahoyoshino.hu/) (unofficial, optional) | battle length and repair details (Farming, "Break-even"; the selected vehicle's id is sent), dev server version (Predictions). Only public endpoints, never an account | licence not stated |
 | [warthunder.com](https://warthunder.com/en/news/) | official news (title, date, link), file `assets/news.json` | Gaijin content |
 
 No code from these projects is copied. Data from WT META Center, wt-data-project

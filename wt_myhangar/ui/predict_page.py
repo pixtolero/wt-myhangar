@@ -3,7 +3,7 @@ import json
 
 from .. import net
 from ..config import ANALYZER_URL, ASSETS_DIR, DATA_DIR, DATAMINE
-from ..core import autoupdate, news, predict, sales
+from ..core import autoupdate, news, predict, sales, thunderapi
 from ..i18n import N_, tr
 from .gi_setup import Gtk
 from .widgets import Combo, Page, Rows, Tiles, action_row, run_async
@@ -46,6 +46,7 @@ def load():
         result["version"] = net.fetch(f"{DATAMINE}/version", net.HOUR).decode().strip()
     except net.Unavailable:
         result["version"] = None
+    result["dev"] = thunderapi.dev_version("dev")          # source facultative : None si indisponible
     stored = (read(ASSETS_DIR / "news.json") or {}).get("items", [])
     stored = news.merge(stored, (read(DATA_DIR / "news.json") or {}).get("items", []))
     try:
@@ -147,6 +148,9 @@ class PredictPage(Page):
         coming = next((e for e in estimates if e["devblog_expected"]), None)
         if coming:
             tiles.append((tr("next devblog (estimate)"), coming["devblog_expected"].strftime(fmt)))
+        ahead = thunderapi.preparing(result.get("version"), result.get("dev"))
+        if ahead:
+            tiles.append((tr("on the dev server (ThunderAPI)"), ahead))
         if last:
             tiles.append((tr("last major update"), dt.date.fromisoformat(last).strftime(fmt)))
         self.tiles.fill(tiles)
