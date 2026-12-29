@@ -21,6 +21,7 @@ class MetaPage(Page):
         super().__init__(ctx)
         self.branch = Combo(tr("Branch"), options(BRANCHES), "army", self.changed)
         self.nation = Combo(tr("Nation"), [("", tr("All")), *options(NATIONS)], "", self.changed)
+        self.remember("meta", branch=self.branch, nation=self.nation)
         self.low = spin(tr("Minimum BR"), 1.0, 1.0, 15.0, 0.3, 1, self.changed)
         self.high = spin(tr("Maximum BR"), 15.0, 1.0, 15.0, 0.3, 1, self.changed)
         self.search = Adw.EntryRow(title=tr("Search for a vehicle"))

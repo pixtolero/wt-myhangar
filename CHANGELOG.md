@@ -14,6 +14,9 @@ All notable changes to My Hangar are listed here. The format follows
   to the estimates.
 
 ### Changed
+- Farming: the filters fit on one line, so the ranking is visible at once.
+- The filters of the tabs are remembered from one session to the next.
+- Sidebar: categories can be folded, and the star in the header pins a tab to a "Favourites" section at the top.
 - BR HeatMap: a colour scale from orange to blue, readable with red-green colour blindness, and a legend whose
   colours highlight the matching cells on hover.
 

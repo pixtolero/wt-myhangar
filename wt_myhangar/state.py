@@ -36,6 +36,9 @@ DEFAULTS = {
     "trackers": [],          # événements et battle pass suivis
     "squadron": {"weekly": 0, "progress": {}},
     "roster": {},            # derniers choix de l'onglet Roster
+    "filters": {},           # derniers filtres de chaque onglet : {onglet: {nom: choix}}
+    "favorites": [],         # onglets épinglés en haut de la barre latérale
+    "collapsed": [],         # catégories repliées de la barre latérale
     "history_filters": {},   # derniers filtres et tri de Battle History
     "lineup_names": {},      # noms donnés aux alignements des replays : {clé: nom}
     "changes_filters": {},   # derniers filtres de l'onglet Changements de BR

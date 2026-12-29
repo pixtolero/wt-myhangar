@@ -193,6 +193,7 @@ class CareerPage(ReplayPage):
         self.order = Combo(tr("Sort by"), [("played", tr("Most played")), ("losses", tr("Most losses")),
                                            ("worst", tr("Lowest win rate")), ("best", tr("Best win rate")),
                                            ("kd", tr("Best K/D"))], "losses", lambda _k: self.draw())
+        self.remember("statistics", branch=self.branch, period=self.period, order=self.order)
         self.win_chart, self.kd_chart = Chart(), Chart()
         self.details = [
             self.add(tr("By game mode"), self.modes_rows),

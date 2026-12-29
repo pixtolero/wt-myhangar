@@ -19,6 +19,7 @@ class SquadronPage(Page):
         self.add(tr("My activity"),
                  spin(tr("Squadron RP earned per week"), cfg["weekly"], 0, 10**6, 500, 0, self.set_weekly),
                  self.nation)
+        self.remember("squadron", nation=self.nation)
         self.results = Rows()
         self.add(tr("Vehicles"), self.results, description=tr("Use the pencil to record your progress"))
 

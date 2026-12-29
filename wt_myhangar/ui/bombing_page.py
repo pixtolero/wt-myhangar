@@ -69,6 +69,7 @@ class BombingPage(Page):
         self.status = Rows()
         self.status_group = self.add("", self.status)
         self.nation = Combo(tr("Nation"), options(NATIONS), "germany", self.nation_changed)
+        self.remember("bombing", nation=self.nation)
         self.aircraft = Combo(tr("Aircraft"), on_change=self.aircraft_changed, search=True)
         self.br = spin(tr("Match BR"), 5.0, 1.0, 15.0, 0.3, 1, lambda _v: self.draw(),
                        tr("The match BR sets the base hit points"))

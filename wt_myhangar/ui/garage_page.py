@@ -36,6 +36,7 @@ class GaragePage(Page):
         self.nation = Combo(tr("Nation"), [("", tr("All")), *options(NATIONS)], "", lambda _k: self.show_garage())
         self.owned = Rows()
         self.add(tr("Filters"), self.nation)
+        self.remember("garage", nation=self.nation)
         self.owned_group = self.add(tr("My vehicles"), self.owned)
 
     @property

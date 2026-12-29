@@ -46,7 +46,7 @@ _CLASSES = {"grind": GrindPage, "garage": GaragePage, "matchmaking": Matchmaking
             "history": HistoryPage, "changes": ChangesPage,
             "sound": SoundModsPage, "lang": LocalizationPage, "sights": SightsPage}
 PAGES = [(key, _CLASSES[key]) for _title, keys in SECTIONS for key in keys]
-SECTION_OF = {key: title for title, keys in SECTIONS for key in keys}
+FAVORITES = N_("Favourites")
 
 
 class Context:
@@ -93,6 +93,7 @@ class Window(Adw.ApplicationWindow):
 
         self.stack = Gtk.Stack(hhomogeneous=False, vhomogeneous=False)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
+        self.page_rows, self.headers = {}, {}
         for key, cls in PAGES:
             page = cls(self.ctx)
             self.pages[key] = page
@@ -103,7 +104,8 @@ class Window(Adw.ApplicationWindow):
             badge = Gtk.Label(css_classes=["news-badge"], visible=False, valign=Gtk.Align.CENTER)
             box.append(badge)
             self.badges[key] = badge
-            self.sidebar.append(Gtk.ListBoxRow(child=box, name=key))
+            self.page_rows[key] = Gtk.ListBoxRow(child=box, name=key)
+        self.fill_sidebar()
         self.loading = Adw.StatusPage(title=tr("Preparing your hangar"), icon_name="folder-download-symbolic")
         self.retry = Gtk.Button(label=tr("Retry"), halign=Gtk.Align.CENTER, css_classes=["pill"], visible=False)
         self.retry.connect("clicked", lambda _b: self.load_data())
@@ -140,6 +142,9 @@ class Window(Adw.ApplicationWindow):
         self.modes.set_tooltip_text(tr("Game mode"))
         self.modes.connect("notify::selected", self.mode_changed)
         header.pack_start(self.modes)
+        self.pin = Gtk.Button(icon_name="non-starred-symbolic")
+        self.pin.connect("clicked", lambda _b: self.toggle_favorite())
+        header.pack_end(self.pin)
         refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Refresh data"))
         refresh.connect("clicked", lambda _b: self.load_data(force=True))
         header.pack_end(refresh)
@@ -164,7 +169,6 @@ class Window(Adw.ApplicationWindow):
         narrow.add_setter(refresh, "visible", False)   # « Refresh data » reste dans le menu principal
         self.add_breakpoint(narrow)
 
-        self.sidebar.set_header_func(self.section_header)
         self.sidebar.set_filter_func(self.matches_search)
         self.search_entry.connect("search-changed", lambda _e: self.search_changed())
         self.search_entry.connect("activate", lambda _e: self.open_first_match())
@@ -175,8 +179,8 @@ class Window(Adw.ApplicationWindow):
         app.set_accels_for_action("win.search", ["<Control>f"])
 
         self.sidebar.connect("row-selected", self.row_selected)
-        self.sidebar.connect("row-activated", lambda *_: self.split.set_show_content(True))
-        self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+        self.sidebar.connect("row-activated", self.row_activated)
+        self.show(self.current)
         self.load_data()
         # Veille des actualités : une première fois peu après le démarrage, puis toutes les 30 minutes.
         GLib.timeout_add_seconds(8, self.first_news_check)
@@ -190,29 +194,78 @@ class Window(Adw.ApplicationWindow):
                               GLib.timeout_add_seconds(2 * 3600, self.periodic_recap_check)]
         self.connect("destroy", lambda *_: [GLib.source_remove(t) for t in (self.news_timer, *self.update_timers)])
 
-    def section_header(self, row, before):
-        title = SECTION_OF[row.get_name()]
-        if before is None or SECTION_OF[before.get_name()] != title:
-            row.set_header(Gtk.Label(label=tr(title), xalign=0, margin_start=12, margin_end=12, margin_top=14,
-                                     margin_bottom=2, css_classes=["caption-heading", "dim-label"]))
-        else:
-            row.set_header(None)
+    def sidebar_sections(self) -> list:
+        """Catégories à afficher ; les onglets épinglés passent dans « Favoris », en tête."""
+        pinned = [k for k in self.ctx.state["favorites"] if k in self.pages]
+        rest = [(title, [k for k in keys if k not in pinned]) for title, keys in SECTIONS]
+        return [(title, keys) for title, keys in [(FAVORITES, pinned), *rest] if keys]
+
+    def fill_sidebar(self):
+        self.sidebar.remove_all()
+        self.headers, self.section_of = {}, {}
+        for title, keys in self.sidebar_sections():
+            arrow = Gtk.Image()
+            box = Gtk.Box(spacing=6, margin_top=10, margin_bottom=2)
+            box.append(Gtk.Label(label=tr(title), xalign=0, hexpand=True, css_classes=["caption-heading", "dim-label"]))
+            box.append(arrow)
+            header = Gtk.ListBoxRow(child=box, name=f"section:{title}", selectable=False)
+            self.headers[title] = (header, arrow)
+            self.sidebar.append(header)
+            for key in keys:
+                self.section_of[key] = title
+                self.sidebar.append(self.page_rows[key])
+        self.update_arrows()
+
+    def update_arrows(self):
+        for title, (_row, arrow) in self.headers.items():
+            closed = title in self.ctx.state["collapsed"]
+            arrow.set_from_icon_name("pan-end-symbolic" if closed else "pan-down-symbolic")
+
+    def row_activated(self, _list, row):
+        name = row.get_name()
+        if not name.startswith("section:"):
+            self.split.set_show_content(True)
+            return
+        title, closed = name.removeprefix("section:"), self.ctx.state["collapsed"]
+        self.ctx.state["collapsed"] = [t for t in closed if t != title] if title in closed else [*closed, title]
+        self.update_arrows()
+        self.sidebar.invalidate_filter()
+
+    def toggle_favorite(self):
+        pinned, key = self.ctx.state["favorites"], self.current
+        self.ctx.state["favorites"] = [k for k in pinned if k != key] if key in pinned else [*pinned, key]
+        self.fill_sidebar()
+        self.show(key)
+        self.update_pin()
+
+    def update_pin(self):
+        pinned = self.current in self.ctx.state["favorites"]
+        self.pin.set_icon_name("starred-symbolic" if pinned else "non-starred-symbolic")
+        self.pin.set_tooltip_text(tr("Remove from favourites") if pinned else tr("Add to favourites"))
 
     def matches_search(self, row) -> bool:
         needle = self.search_entry.get_text().strip().casefold()
-        return not needle or needle in tr(self.pages[row.get_name()].title).casefold()
+        name = row.get_name()
+        found = lambda key: needle in tr(self.pages[key].title).casefold()
+        if name.startswith("section:"):
+            title = name.removeprefix("section:")
+            return not needle or any(found(k) for k, t in self.section_of.items() if t == title)
+        if needle:
+            return found(name)
+        # L'onglet affiché reste visible même si sa catégorie est repliée.
+        return self.section_of[name] not in self.ctx.state["collapsed"] or name == self.current
 
     def search_changed(self):
         self.sidebar.invalidate_filter()
-        self.sidebar.invalidate_headers()
 
     def open_first_match(self):
-        for index in range(len(PAGES)):
-            row = self.sidebar.get_row_at_index(index)
-            if self.matches_search(row):
+        index = 0
+        while row := self.sidebar.get_row_at_index(index):
+            if row.get_selectable() and self.matches_search(row):
                 self.sidebar.select_row(row)
                 self.split.set_show_content(True)
                 return
+            index += 1
 
     def search_toggled(self, *_):
         if not self.search_bar.get_search_mode():
@@ -221,8 +274,7 @@ class Window(Adw.ApplicationWindow):
             self.search_entry.grab_focus()
 
     def show(self, key):
-        index = [k for k, _ in PAGES].index(key)
-        self.sidebar.select_row(self.sidebar.get_row_at_index(index))
+        self.sidebar.select_row(self.page_rows[key])
 
     def first_news_check(self):
         self.check_news()
@@ -553,6 +605,8 @@ class Window(Adw.ApplicationWindow):
     def row_selected(self, _list, row):
         if row:
             self.current = row.get_name()
+            self.update_pin()
+            self.sidebar.invalidate_filter()
             self.content_page.set_title(tr(self.pages[self.current].title))
             self.update_view()
 

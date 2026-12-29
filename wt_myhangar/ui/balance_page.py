@@ -37,6 +37,7 @@ class BalancePage(Page):
                                     description=tr("Trees you have started but that lag behind the others."))
         self.nation = Combo(tr("Nation"), [("", tr("All")), *options(NATIONS)], "", lambda _k: self.refresh())
         self.add(tr("By rank"), self.nation, self.detail)
+        self.remember("balance", branch=self.branch, nation=self.nation)
 
     def refresh(self):
         data = self.ctx.data

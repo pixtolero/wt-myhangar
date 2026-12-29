@@ -37,6 +37,7 @@ class MatchmakingPage(ReplayPage):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.branch = Combo(tr("Branch"), [("", tr("All")), *options(BRANCHES)], "", lambda _k: self.draw())
+        self.remember("matchmaking", branch=self.branch)
         self.add(tr("My battles"), self.folder_row, self.account, self.branch,
                  description=tr("BR spread between your lineup and the highest BR in each battle, "
                                 "for the game mode selected at the top of the window."))

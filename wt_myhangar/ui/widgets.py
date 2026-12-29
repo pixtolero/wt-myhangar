@@ -137,6 +137,9 @@ class Combo(Adw.ComboRow):
         self.set_items(items, selected)
         self.connect("notify::selected", self._changed)
 
+    def connect_change(self, callback):
+        self.connect("notify::selected", lambda *_: None if self._busy else callback())
+
     def set_items(self, items, selected=None):
         self._busy = True
         items = list(items)
@@ -160,11 +163,55 @@ class Combo(Adw.ComboRow):
         if key in self._keys:
             self.set_selected(self._keys.index(key))
 
+    def restore(self, key):
+        """Choisit `key` sans prévenir (au démarrage) ; ignore une clé qui n'existe plus."""
+        if key in self._keys:
+            self._busy = True
+            self.set_selected(self._keys.index(key))
+            self._last, self._busy = key, False
+
     def _changed(self, *_):
         if self._busy or self.key == self._last:
             return
         self._last = self.key
         if self._on_change:
+            self._on_change(self.key)
+
+
+class Pick(Gtk.Box):
+    """Liste déroulante compacte avec son libellé au-dessus ; même interface que `Combo` (`key`, `select`, `restore`)."""
+
+    def __init__(self, title, items, selected=None, on_change=None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        items = list(items)
+        self._keys, self._busy, self._on_change = [key for key, _ in items], True, on_change
+        self.drop = Gtk.DropDown.new_from_strings([label for _, label in items])
+        if selected in self._keys:
+            self.drop.set_selected(self._keys.index(selected))
+        self.append(Gtk.Label(label=title, xalign=0, css_classes=["caption", "dim-label"]))
+        self.append(self.drop)
+        self._busy = False
+        self.drop.connect("notify::selected", self._changed)
+
+    @property
+    def key(self):
+        index = self.drop.get_selected()
+        return self._keys[index] if index < len(self._keys) else None
+
+    def select(self, key):
+        if key in self._keys:
+            self.drop.set_selected(self._keys.index(key))
+
+    def restore(self, key):
+        self._busy = True
+        self.select(key)
+        self._busy = False
+
+    def connect_change(self, callback):
+        self.drop.connect("notify::selected", lambda *_: callback())
+
+    def _changed(self, *_):
+        if not self._busy and self._on_change:
             self._on_change(self.key)
 
 
@@ -400,6 +447,18 @@ class Page(Adw.Bin):
         result = group(*args, **kwargs)
         self.page.add(result)
         return result
+
+    def remember(self, page: str, **filters):
+        """Rétablit les filtres choisis la dernière fois et les enregistre à chaque changement."""
+        saved = self.ctx.state["filters"].get(page, {})
+        for name, widget in filters.items():
+            widget.restore(saved.get(name))
+            widget.connect_change(lambda n=name, w=widget: self._store(page, n, w.key))
+
+    def _store(self, page, name, key):
+        every = self.ctx.state["filters"]
+        if key is not None and every.get(page, {}).get(name) != key:
+            self.ctx.state["filters"] = {**every, page: {**every.get(page, {}), name: key}}
 
     def toast(self, message, undo=None):
         window = self.get_root()

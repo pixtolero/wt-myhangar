@@ -26,6 +26,7 @@ class HeatmapPage(Page):
                                           hscrollbar_policy=Gtk.PolicyType.NEVER))
         self.selected, self.daily, self.loading, self.error = None, {}, set(), ""
         self.branch = Combo(tr("Branch"), options(COVERED), "army", self.changed)
+        self.remember("heatmap", branch=self.branch)
         self.add("", self.branch)
         self.grid = Gtk.Grid(column_spacing=4, row_spacing=4)
         scroller = Gtk.ScrolledWindow(child=self.grid, propagate_natural_height=True,

@@ -2,7 +2,7 @@ from ..core import rewards
 from ..gamedata import BRANCHES, KINDS, NATIONS, ROMAN
 from ..i18n import N_, options, tr
 from .gi_setup import Gtk
-from .widgets import Combo, Page, Rows, action_row, br_text, fmt, switch
+from .widgets import Page, Pick, Rows, action_row, br_text, fmt
 
 SORTS = {"rp_hour": N_("RP per hour"), "sl_hour": N_("Net Silver Lions per hour")}
 
@@ -22,13 +22,19 @@ class FarmPage(Page):
 
     def __init__(self, ctx):
         super().__init__(ctx)
-        self.sort = Combo(tr("Sort by"), options(SORTS), "rp_hour", self.changed)
-        self.nation = Combo(tr("Nation"), [("", tr("All")), *options(NATIONS)], "", self.changed)
-        self.branch = Combo(tr("Branch"), options(BRANCHES), "army", self.changed)
-        self.kind = Combo(tr("Type"), [("", tr("All")), *options(KINDS)], "", self.changed)
-        self.mine = False
-        self.add(tr("Filters"), self.sort, self.nation, self.branch, self.kind,
-                 switch(tr("Only my garage"), False, self.set_mine))
+        self.sort = Pick(tr("Sort by"), options(SORTS), "rp_hour", self.changed)
+        self.nation = Pick(tr("Nation"), [("", tr("All")), *options(NATIONS)], "", self.changed)
+        self.branch = Pick(tr("Branch"), options(BRANCHES), "army", self.changed)
+        self.kind = Pick(tr("Type"), [("", tr("All")), *options(KINDS)], "", self.changed)
+        self.remember("farming", sort=self.sort, nation=self.nation, branch=self.branch, kind=self.kind)
+        self.mine = self.ctx.state["filters"].get("farming", {}).get("mine", False)
+        only = Gtk.CheckButton(label=tr("Only my garage"), active=self.mine, valign=Gtk.Align.END)
+        only.connect("toggled", lambda button: self.set_mine(button.get_active()))
+        bar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=12, row_spacing=8,
+                          max_children_per_line=5)
+        for widget in (self.sort, self.nation, self.branch, self.kind, only):
+            bar.append(widget)
+        self.add("", bar)
         self.results = Rows()
         self.add(tr("Best vehicles"), self.results,
                  description=tr("Actual community averages per battle; net SL = earnings minus repairs") + " · "
@@ -36,6 +42,7 @@ class FarmPage(Page):
 
     def set_mine(self, value):
         self.mine = value
+        self._store("farming", "mine", value)
         self.refresh()
 
     def changed(self, _key):
