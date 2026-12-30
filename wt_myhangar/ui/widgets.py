@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ..i18n import tr
 from ..thumbs import loader
-from .gi_setup import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
+from .gi_setup import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk
 
 
 def run_async(work, done, failed=None, is_current=None):
@@ -270,6 +270,10 @@ def icon_button(icon: str, label: str, kind=Gtk.Button, **properties):
     return name_widget(kind(icon_name=icon, tooltip_text=label, **properties), label)
 
 
+TEXT_SIZES = (100, 115, 130)
+text_scale = 1.0                 # suivi par les dessins Cairo, que le CSS n'atteint pas
+
+
 def high_contrast() -> bool:
     return Adw.StyleManager.get_default().get_high_contrast()
 
@@ -280,7 +284,15 @@ def rate_bar(value: float, name: str):
     bar.set_size_request(120, 8)
     for offset in ("low", "high", "full"):          # ce n'est pas une jauge d'alerte
         bar.remove_offset_value(offset)
+    # Fenêtre étroite : la barre écraserait le titre de la ligne, le pourcentage écrit suffit.
+    bar.connect("realize", _follow_width)
     return name_widget(bar, name)
+
+
+def _follow_width(bar):
+    window = bar.get_root()
+    if window is not None and window.find_property("wide"):
+        window.bind_property("wide", bar, "visible", GObject.BindingFlags.SYNC_CREATE)
 
 
 class LoadingView(Gtk.Box):
@@ -332,6 +344,33 @@ class Rows(Gtk.ListBox):
 
     def __init__(self):
         super().__init__(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+
+    def fill_paged(self, items, make, step, key, empty=None):
+        """Les `step` premiers éléments, puis « Afficher plus ». `make(rang, élément)` construit une ligne.
+
+        Le nombre affiché est gardé tant que `key` (les filtres) ne change pas."""
+        items = list(items)
+        if getattr(self, "page_key", None) != (key,):
+            self.page_key, self.shown = (key,), step
+        self.fill([make(index, item) for index, item in enumerate(items[:self.shown])], empty)
+        self._offer_more(items, make, step)
+
+    def _offer_more(self, items, make, step):
+        if len(items) <= self.shown:
+            return
+        button = Gtk.Button(label=tr("Show more"), halign=Gtk.Align.CENTER, margin_top=8, margin_bottom=8,
+                            css_classes=["pill"])
+        last = Gtk.ListBoxRow(child=button, activatable=False, focusable=False)
+
+        def clicked(_button):
+            start, self.shown = self.shown, self.shown + step
+            self.remove(last)                # on ajoute à la suite : la position de lecture ne bouge pas
+            for index, item in enumerate(items[start:self.shown], start):
+                self.append(make(index, item))
+            self._offer_more(items, make, step)
+
+        button.connect("clicked", clicked)
+        self.append(last)
 
     def fill(self, rows, empty=None):
         self.remove_all()

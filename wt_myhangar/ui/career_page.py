@@ -6,6 +6,7 @@ from ..gamedata import MODES, NATIONS
 from ..i18n import N_, options, tr
 from .gi_setup import Gtk
 from .replay_page import ReplayPage
+from . import widgets
 from .widgets import Combo, Rows, Tiles, action_row, fmt, high_contrast, name_widget, rate_bar
 
 BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
@@ -101,7 +102,7 @@ class Chart(Gtk.DrawingArea):
 
         def label(x, y, text, align=0.0):
             cr.set_source_rgba(ink.red, ink.green, ink.blue, 1 if high_contrast() else 0.65)
-            cr.set_font_size(11)
+            cr.set_font_size(11 * widgets.text_scale)
             cr.move_to(x - cr.text_extents(text).width * align, y)
             cr.show_text(text)
 
@@ -221,14 +222,17 @@ class CareerPage(ReplayPage):
 
     def draw_vehicles(self, shown):
         data = self.ctx.data
-        rows = []
-        for part in career.ranked(career.by_vehicle(shown, data.vehicles if data else None), self.order.key)[:30]:
+
+        def row(_index, part):
             vehicle = data.vehicles[part["id"]]
             tone = ("success" if part["win_rate"] >= 60 else "error" if part["win_rate"] <= 40 else "") \
                 if part["win_rate"] is not None and part["battles"] >= career.MIN_FOR_RANKING else ""
-            rows.append(action_row(vehicle.name, line(part) + " · " + tr("losses: {n}", n=part["losses"]),
-                                   self.rate_suffix(vehicle.name, part, tone), vehicle=vehicle))
-        self.vehicles.fill(rows, tr("No vehicle matches yet."))
+            return action_row(vehicle.name, line(part) + " · " + tr("losses: {n}", n=part["losses"]),
+                              self.rate_suffix(vehicle.name, part, tone), vehicle=vehicle)
+
+        parts = career.ranked(career.by_vehicle(shown, data.vehicles if data else None), self.order.key)
+        key = (self.ctx.mode, self.account.key, self.branch.key, self.period.key, self.order.key)
+        self.vehicles.fill_paged(parts, row, 30, key, tr("No vehicle matches yet."))
 
     def draw(self):
         self.draw_folder()

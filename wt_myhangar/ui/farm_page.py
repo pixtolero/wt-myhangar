@@ -60,12 +60,13 @@ class FarmPage(Page):
         rows = rewards.farm_rows(data, self.ctx.stats or {}, mode, vehicles,
                                  lambda branch: rewards.MINUTES[branch][mode])
         rows.sort(key=lambda r: -r[self.sort.key])
-        self.results.fill(
-            [action_row(
-                f"{index}. {r['vehicle'].name}",
+        self.results.fill_paged(
+            rows,
+            lambda index, r: action_row(
+                f"{index + 1}. {r['vehicle'].name}",
                 f"{tr(NATIONS[r['vehicle'].nation])} · " + tr("Rank {rank}", rank=ROMAN[r['vehicle'].rank])
                 + f" · BR {br_text(r['vehicle'].br[mode])}"
                 f" · {tr(KINDS[r['vehicle'].kind])} · RP ×{r['vehicle'].rp_mul:.2f}",
-                per_hour(r), vehicle=r['vehicle'])
-             for index, r in enumerate(rows[:40], 1)],
+                per_hour(r), vehicle=r['vehicle']),
+            40, (mode, self.sort.key, self.nation.key, self.branch.key, self.kind.key, self.mine),
             tr("No statistics for these filters."))

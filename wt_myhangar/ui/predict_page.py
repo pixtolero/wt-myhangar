@@ -178,11 +178,12 @@ class PredictPage(Page):
         self.updates.fill(rows, tr("Not enough history to estimate."))
 
         wanted = self.tag.key
-        shown = [i for i in result["news"] if not wanted or i["tag"] == wanted][:40]
+        shown = [i for i in result["news"] if not wanted or i["tag"] == wanted]
         self.news_group.set_description(tr("From warthunder.com, kept in our own file") + " · " + (
             tr("up to date") if result["online"] else tr("offline: showing the saved list")))
-        self.news.fill(
-            [action_row(i["title"], " · ".join((dt.date.fromisoformat(i["date"]).strftime(fmt),
+        self.news.fill_paged(
+            shown,
+            lambda _index, i: action_row(i["title"], " · ".join((dt.date.fromisoformat(i["date"]).strftime(fmt),
                                                 tr(TAGS[i["tag"]]) if i["tag"] in TAGS else i["tag"].capitalize())),
-                        Gtk.LinkButton(uri=i["url"], label=tr("Read"))) for i in shown],
-            tr("News unavailable."))
+                        Gtk.LinkButton(uri=i["url"], label=tr("Read"))),
+            40, wanted, tr("News unavailable."))

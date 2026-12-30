@@ -7,6 +7,15 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Preferences: text size (100, 115 or 130 %).
+- "Show more" button under the long lists (My garage, Meta Rating, Farming, Statistics, Matchmaking, Predictions news,
+  BR HeatMap details) instead of a fixed cut-off.
+
+### Fixed
+- Narrow windows: the progress bars of the Home and Statistics rows no longer squeeze the vehicle names into one
+  letter per line.
+
 ## [0.17.0] - 2026-12-30
 
 ### Added

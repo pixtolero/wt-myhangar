@@ -33,6 +33,7 @@ from .home_page import HomePage
 from .predict_page import PredictPage, load as load_news, sales_catalogue
 from .squadron_page import SquadronPage
 from . import shortcuts, vehicle_search, welcome
+from . import widgets
 from .widgets import LoadingView, Combo, action_row, run_async, switch, icon_button, name_widget
 
 # Sidebar sections, in display order: (title, pages).
@@ -79,12 +80,15 @@ AUTO_SCAN_SECONDS = 150        # même rythme que le projet d'origine ; le coup 
 
 
 class Window(Adw.ApplicationWindow):
+    wide = GObject.Property(type=bool, default=True)      # faux sous 700sp de large
+
     def __init__(self, app, ctx=None, size=(1100, 780)):
         super().__init__(application=app, title="My Hangar", default_width=size[0], default_height=size[1],
                          width_request=400, height_request=420)
         self.ctx = ctx or Context()
         app.apply_accent(self.ctx.state["accent"])
         app.apply_scheme(self.ctx.state["scheme"])
+        app.apply_text_size(self.ctx.state["text_size"])
         app.apply_background(self.ctx.state)
         self.connect("close-request", self.close_requested)
         self.pages, self.current, self.badges = {}, "home", {}
@@ -180,6 +184,7 @@ class Window(Adw.ApplicationWindow):
         narrow.add_setter(self.split, "collapsed", True)
         narrow.add_setter(find_button, "visible", False)   # menu principal et Ctrl+K
         narrow.add_setter(refresh, "visible", False)   # « Refresh data » reste dans le menu principal
+        narrow.add_setter(self, "wide", False)
         self.add_breakpoint(narrow)
 
         self.sidebar.set_filter_func(self.matches_search)
@@ -782,6 +787,9 @@ class Application(Adw.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.accent_css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self.apply_accent())
+        self.text_css = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.text_css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         for name, callback, accels in (("quit", self.quit_app, ["<Control>q"]),
@@ -815,6 +823,15 @@ class Application(Adw.Application):
         self.accent_css.load_from_string(
             f"@define-color accent_bg_color {bg}; @define-color accent_color {text};"
             "@define-color accent_fg_color #ffffff;")
+
+    def apply_text_size(self, percent):
+        """Agrandit le texte de l'application (fenêtre et dialogues) ; 100 = taille du système."""
+        percent = percent if percent in widgets.TEXT_SIZES else 100
+        widgets.text_scale = percent / 100
+        self.text_css.load_from_string("" if percent == 100 else f"window {{ font-size: {percent}%; }}")
+        for window in self.get_windows():
+            if isinstance(window, Window):             # du texte plus grand demande une fenêtre moins étroite
+                window.set_size_request(round(400 * widgets.text_scale), 420)
 
     def export_data(self, *_):
         window = self.get_active_window()
@@ -978,6 +995,11 @@ class Application(Adw.Application):
             state["scheme"] = key
             self.apply_scheme(key)
 
+        def text_size_chosen(key):
+            state["text_size"] = int(key)
+            self.apply_text_size(int(key))
+            window.queue_draw()
+
         def check_now(_button):
             window.check_updates(manual=True, notify=lambda text: dialog.add_toast(Adw.Toast(title=text, timeout=4)))
 
@@ -1007,6 +1029,8 @@ class Application(Adw.Application):
                                                    ("dark", tr("Dark"))], state["scheme"], scheme_chosen))
         appearance.add(Combo(tr("Accent colour"), [("orange", tr("War Thunder orange")), ("system", tr("System"))],
                              state["accent"], accent_chosen))
+        appearance.add(Combo(tr("Text size"), [(str(size), f"{size} %") for size in widgets.TEXT_SIZES],
+                             str(state["text_size"]), text_size_chosen))
 
         alerts_group = Adw.PreferencesGroup(title=tr("Notifications"))
         alerts_group.add(switch(tr("Desktop notifications"), state["notify"],

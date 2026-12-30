@@ -129,8 +129,7 @@ class MatchmakingPage(ReplayPage):
                         coloured(tr("full uptier: {p}", p=percent(part["full"])), "mm-3")])
             for br, part in matchmaking.by_br(shown))
 
-        rows = []
-        for battle in shown[:30]:
+        def recent(_index, battle):
             when = dt.datetime.fromtimestamp(battle["time"]).strftime(tr("%d/%m/%Y, %H:%M"))
             names = ", ".join(data.vehicles[v].name for v in battle["vehicles"] if v in data.vehicles)
             title = (f"BR {br_text(br_from_economic(battle['mine']))} → "
@@ -140,5 +139,7 @@ class MatchmakingPage(ReplayPage):
             above_n = matchmaking.above_count(battle)
             if above_n:
                 text += " · " + tr("{n} players above your BR", n=above_n)
-            rows.append(action_row(title, f"{text}\n{names}", [coloured(f"+{matchmaking.spread(battle):.1f}", level(matchmaking.spread(battle)))]))
-        self.recent.fill(rows)
+            spread = matchmaking.spread(battle)
+            return action_row(title, f"{text}\n{names}", [coloured(f"+{spread:.1f}", level(spread))])
+
+        self.recent.fill_paged(shown, recent, 30, (self.ctx.mode, self.account.key, self.branch.key))

@@ -9,6 +9,7 @@ DEFAULTS = {
     "accent": "orange",
     "background": False,     # la fermeture de la fenêtre garde l'application active en arrière-plan
     "tray": False,           # icône dans la zone de notification (avec l'arrière-plan)
+    "text_size": 100,        # taille du texte, en % de celle du système
     "scheme": "system",      # thème : system, light ou dark
     "notify": True,          # notifications du bureau (actualités, changement d'estimation)
     "news_seen": None,       # identifiants d'actualités déjà vues ; None = première utilisation

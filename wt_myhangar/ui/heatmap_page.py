@@ -152,5 +152,8 @@ class HeatmapPage(Page):
         if cell:
             nation, br = self.selected
             self.detail_group.set_title(f"{tr(NATIONS[nation])} · BR {br}.0 – {br}.7")
-            self.detail.fill(action_row(v.name, f"BR {br_text(v.br[mode])}", [score_bar(value), f"{value:.0f}"])
-                             for value, v in cell[1][:15])
+            self.detail.fill_paged(
+                cell[1],
+                lambda _index, item: action_row(item[1].name, f"BR {br_text(item[1].br[mode])}",
+                                                [score_bar(item[0]), f"{item[0]:.0f}"]),
+                15, (mode, self.branch.key, self.selected))

@@ -180,15 +180,15 @@ class GaragePage(Page):
                       key=lambda v: (v.nation, v.branch, -v.rank, v.name))
         shown = [v for v in mine if self.nation.key in ("", v.nation)]
         played = self.account_vehicles()
-        rows = []
-        for v in shown[:100]:
+
+        def row(_index, v):
             button = icon_button("user-trash-symbolic", tr("Remove from garage"), valign=Gtk.Align.CENTER,
                                  css_classes=["flat"])
             button.connect("clicked", lambda _b, unit=v: self.remove_vehicle(unit))
             count = played.get(v.id)
             text = self.describe(v) + (" · " + tr("replays: {n}", n=count) if count else "")
-            rows.append(action_row(v.name, text, button, vehicle=v))
-        more = " · " + tr("showing the first 100, filter by nation") if len(shown) > 100 else ""
+            return action_row(v.name, text, button, vehicle=v)
+
         self.owned_group.set_title(tr("My vehicles") + f" ({len(mine)})")
-        self.owned_group.set_description(tr("Reserve vehicles are always counted") + more)
-        self.owned.fill(rows, tr("Your garage is empty."))
+        self.owned_group.set_description(tr("Reserve vehicles are always counted"))
+        self.owned.fill_paged(shown, row, 100, self.nation.key, tr("Your garage is empty."))

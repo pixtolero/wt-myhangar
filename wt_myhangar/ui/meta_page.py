@@ -56,15 +56,17 @@ class MetaPage(Page):
         self.group.set_description(
             tr("Score out of 100 against vehicles within BR ± 1.0 · statistics: {month} · vehicles: {n}",
                month=self.ctx.stats_month or tr("unavailable"), n=len(found)))
-        rows = []
-        for index, (value, v) in enumerate(found[:60], 1):
+
+        def row(index, item):
+            value, v = item
             stats = self.ctx.stats[v.id]
             spawns = max(stats["spawns"], 1)
             kills = (stats["ground"] + stats["air"] + stats["naval"]) / spawns
-            rows.append(action_row(
-                f"{index}. {v.name}",
+            return action_row(
+                f"{index + 1}. {v.name}",
                 f"{tr(NATIONS[v.nation])} · " + tr("Rank {rank}", rank=ROMAN[v.rank])
                 + f" · BR {br_text(v.br[mode])} · {tr(KINDS[v.kind])} · "
                 + tr("win rate {rate} % · {kills} kills per spawn", rate=f"{stats['winrate']:.0f}", kills=f"{kills:.2f}"),
-                [score_bar(value), f"{value:.0f}"], vehicle=v))
-        self.results.fill(rows)
+                [score_bar(value), f"{value:.0f}"], vehicle=v)
+
+        self.results.fill_paged(found, row, 60, (mode, self.branch.key, self.nation.key, low, high, text))
