@@ -32,8 +32,8 @@ from .roster_page import RosterPage
 from .home_page import HomePage
 from .predict_page import PredictPage, load as load_news, sales_catalogue
 from .squadron_page import SquadronPage
-from . import vehicle_search, welcome
-from .widgets import Combo, action_row, run_async, switch
+from . import shortcuts, vehicle_search, welcome
+from .widgets import Combo, action_row, run_async, switch, icon_button, name_widget
 
 # Sidebar sections, in display order: (title, pages).
 SECTIONS = [("", ["home"]),
@@ -124,13 +124,14 @@ class Window(Adw.ApplicationWindow):
         menu.append(tr("Check for updates"), "app.check-updates")
         menu.append(tr("Export my data…"), "app.export-data")
         menu.append(tr("Import my data…"), "app.import-data")
+        menu.append(tr("Keyboard shortcuts"), "win.shortcuts")
         menu.append(tr("Setup assistant"), "app.welcome")
         menu.append(tr("Preferences"), "app.preferences")
         menu.append(tr("About My Hangar"), "app.about")
         menu.append(tr("Quit"), "app.quit")
-        side_header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True,
-                                            tooltip_text=tr("Main menu")))
-        search_button = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text=tr("Search tabs (Ctrl+F)"))
+        side_header.pack_end(icon_button("open-menu-symbolic", tr("Main menu"), Gtk.MenuButton,
+                                    menu_model=menu, primary=True))
+        search_button = icon_button("system-search-symbolic", tr("Search tabs (Ctrl+F)"), Gtk.ToggleButton)
         side_header.pack_start(search_button)
         self.search_entry = Gtk.SearchEntry(placeholder_text=tr("Search tabs"))
         self.search_bar = Gtk.SearchBar(child=self.search_entry)
@@ -145,16 +146,17 @@ class Window(Adw.ApplicationWindow):
         self.modes = Gtk.DropDown.new_from_strings([tr(mode) for mode in gamedata.MODES])
         self.modes.set_selected(self.ctx.mode)
         self.modes.set_tooltip_text(tr("Game mode"))
+        name_widget(self.modes, tr("Game mode"))
         self.modes.connect("notify::selected", self.mode_changed)
         header.pack_start(self.modes)
-        self.pin = Gtk.Button(icon_name="non-starred-symbolic")
+        self.pin = icon_button("non-starred-symbolic", tr("Add to favourites"))
         self.pin.connect("clicked", lambda _b: self.toggle_favorite())
         header.pack_end(self.pin)
-        refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Refresh data"))
+        refresh = icon_button("view-refresh-symbolic", tr("Refresh data"))
         refresh.connect("clicked", lambda _b: self.load_data(force=True))
         header.pack_end(refresh)
-        find_button = Gtk.Button(icon_name="edit-find-symbolic", action_name="win.find-vehicle",
-                                 tooltip_text=tr("Search a vehicle (Ctrl+K)"))
+        find_button = icon_button("edit-find-symbolic", tr("Search a vehicle (Ctrl+K)"),
+                                  action_name="win.find-vehicle")
         header.pack_end(find_button)
         self.spinner = Gtk.Spinner()
         header.pack_end(self.spinner)
@@ -190,6 +192,7 @@ class Window(Adw.ApplicationWindow):
         find.connect("activate", lambda *_: vehicle_search.present(self))
         self.add_action(find)
         app.set_accels_for_action("win.find-vehicle", ["<Control>k"])
+        self.add_tab_shortcuts(app)
 
         self.sidebar.connect("row-selected", self.row_selected)
         self.sidebar.connect("row-activated", self.row_activated)
@@ -257,7 +260,9 @@ class Window(Adw.ApplicationWindow):
         self.pin.set_visible(self.current != "home")
         pinned = self.current in self.ctx.state["favorites"]
         self.pin.set_icon_name("starred-symbolic" if pinned else "non-starred-symbolic")
-        self.pin.set_tooltip_text(tr("Remove from favourites") if pinned else tr("Add to favourites"))
+        label = tr("Remove from favourites") if pinned else tr("Add to favourites")
+        self.pin.set_tooltip_text(label)
+        name_widget(self.pin, label)
 
     def matches_search(self, row) -> bool:
         needle = self.search_entry.get_text().strip().casefold()
@@ -288,6 +293,33 @@ class Window(Adw.ApplicationWindow):
             self.search_entry.set_text("")
         else:
             self.search_entry.grab_focus()
+
+    def tab_order(self) -> list:
+        """Les onglets dans l'ordre de la barre latérale."""
+        return [key for _title, keys in self.sidebar_sections() for key in keys]
+
+    def add_tab_shortcuts(self, app):
+        def add(name, accels, callback):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda *_: callback())
+            self.add_action(action)
+            app.set_accels_for_action(f"win.{name}", accels)
+
+        def open_nth(index):
+            order = self.tab_order()
+            if index < len(order):
+                self.show(order[index])
+                self.split.set_show_content(True)
+
+        def move(step):
+            self.show(shortcuts.neighbour(self.tab_order(), self.current, step))
+            self.split.set_show_content(True)
+
+        for n in range(1, 10):
+            add(f"tab-{n}", [f"<Control>{n}", f"<Control>KP_{n}"], lambda i=n - 1: open_nth(i))
+        add("previous-tab", ["<Control>Page_Up"], lambda: move(-1))
+        add("next-tab", ["<Control>Page_Down"], lambda: move(1))
+        add("shortcuts", ["<Control>question"], lambda: shortcuts.present(self))
 
     def show(self, key):
         self.sidebar.select_row(self.page_rows[key])

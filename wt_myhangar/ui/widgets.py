@@ -259,6 +259,17 @@ def _open_sheet(row, vehicle_id):
     present(row, vehicle_id)
 
 
+def name_widget(widget, label: str):
+    """Nom lu par les lecteurs d'écran, pour un élément sans texte (bouton à icône, graphique…)."""
+    widget.update_property([Gtk.AccessibleProperty.LABEL], [label])
+    return widget
+
+
+def icon_button(icon: str, label: str, kind=Gtk.Button, **properties):
+    """Bouton à icône : le libellé sert d'infobulle et de nom pour les lecteurs d'écran."""
+    return name_widget(kind(icon_name=icon, tooltip_text=label, **properties), label)
+
+
 def action_row(title, subtitle="", suffix=None, vehicle=None):
     row = Adw.ActionRow(use_markup=False)
     if vehicle is not None:

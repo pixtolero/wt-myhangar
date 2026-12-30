@@ -2,7 +2,7 @@ from ..core import brchanges
 from ..gamedata import BRANCHES, NATIONS
 from ..i18n import N_, tr
 from .gi_setup import Gtk
-from .widgets import Combo, Page, Rows, Tiles, action_row, br_text, switch
+from .widgets import Combo, Page, Rows, Tiles, action_row, br_text, switch, name_widget
 
 SHOWN = 80
 WHO = [("all", N_("All vehicles")), ("mine", N_("My vehicles")), ("lineups", N_("Vehicles in my lineups"))]
@@ -79,6 +79,7 @@ class ChangesPage(Page):
             button = Gtk.Button(valign=Gtk.Align.CENTER, css_classes=["flat"],
                                 icon_name="object-select-symbolic" if unit in seen else "emblem-ok-symbolic",
                                 tooltip_text=tr("Mark as to review") if unit in seen else tr("Mark as seen"))
+            name_widget(button, button.get_tooltip_text())
             button.connect("clicked", lambda _b, u=unit, s=unit not in seen: self.mark([u], s))
             label = Gtk.Label(label=f"{br_text(old)} → {br_text(new)}", css_classes=[
                 "numeric", "error" if new > old else "success"])

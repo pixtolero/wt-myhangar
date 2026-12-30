@@ -6,7 +6,7 @@ from ..gamedata import MODES, NATIONS
 from ..i18n import N_, options, tr
 from .gi_setup import Gtk
 from .replay_page import ReplayPage
-from .widgets import Combo, Rows, Tiles, action_row, fmt
+from .widgets import Combo, Rows, Tiles, action_row, fmt, name_widget
 
 BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
 
@@ -48,6 +48,11 @@ class Chart(Gtk.DrawingArea):
         L'axe vertical va de `low` à `top`."""
         self.points, self.top, self.text, self.hover, self.guide, self.low = points, top, text, None, guide, low
         self.set_tooltip_text(None)
+        known = [self.value_at(i) for i in range(len(points)) if self.value_at(i) is not None]
+        if known:                                    # la courbe est un dessin : on en donne les repères
+            name_widget(self, tr("Chart from {first} to {last}, lowest {low}, highest {high}",
+                                 first=text(known[0]), last=text(known[-1]), low=text(min(known)),
+                                 high=text(max(known))))
         self.queue_draw()
 
     def accent(self):

@@ -9,7 +9,7 @@ from pathlib import Path
 from ..core import gamemods, langinstall, modsource, packs
 from ..i18n import N_, tr
 from .gi_setup import Adw, Gdk, Gtk
-from .widgets import Combo, Page, Rows, action_row, run_async, select_folder, switch
+from .widgets import Combo, Page, Rows, action_row, run_async, select_folder, switch, name_widget
 
 
 # Étiquettes connues : traduites si elles figurent ici, affichées telles quelles sinon.
@@ -204,7 +204,8 @@ class ModsPage(Page):
                 buttons += self.install_buttons(mod, mine, can_write)
             row = action_row(mod["name"], "\n".join(p for p in parts if p), buttons)
             if mod["warning"]:
-                row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
+                row.add_prefix(name_widget(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]),
+                                           tr("Warning")))
             rows.append(row)
         self.mods.fill(rows, tr("No mod listed."))
 

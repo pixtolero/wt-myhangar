@@ -4,7 +4,7 @@ import math
 from ..gamedata import BRANCHES, NATIONS, ROMAN
 from ..i18n import N_, options, tr
 from .gi_setup import Adw, Gtk
-from .widgets import Combo, Page, Rows, action_row, br_text, fmt, spin
+from .widgets import Combo, Page, Rows, action_row, br_text, fmt, spin, icon_button
 
 
 class SquadronPage(Page):
@@ -48,9 +48,8 @@ class SquadronPage(Page):
 
         form = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"],
                            width_request=340)
-        button = Gtk.MenuButton(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER,
-                                tooltip_text=tr("Record my progress"), popover=Gtk.Popover(child=form),
-                                css_classes=["flat"])
+        button = icon_button("document-edit-symbolic", tr("Record my progress"), Gtk.MenuButton,
+                             valign=Gtk.Align.CENTER, popover=Gtk.Popover(child=form), css_classes=["flat"])
         row = action_row(v.name, suffix=[bar, eta, button], vehicle=v)
 
         def update():

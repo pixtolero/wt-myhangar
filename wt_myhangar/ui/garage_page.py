@@ -3,7 +3,7 @@ from ..core import grind
 from ..gamedata import BRANCHES, KINDS, NATIONS, ROMAN
 from ..i18n import N_, options, tr
 from .gi_setup import Adw, GLib, Gtk
-from .widgets import Combo, Page, Rows, action_row, br_text, run_async, select_folder
+from .widgets import Combo, Page, Rows, action_row, br_text, run_async, select_folder, icon_button
 
 
 class GaragePage(Page):
@@ -182,8 +182,8 @@ class GaragePage(Page):
         played = self.account_vehicles()
         rows = []
         for v in shown[:100]:
-            button = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
-                                tooltip_text=tr("Remove from garage"))
+            button = icon_button("user-trash-symbolic", tr("Remove from garage"), valign=Gtk.Align.CENTER,
+                                 css_classes=["flat"])
             button.connect("clicked", lambda _b, unit=v: self.remove_vehicle(unit))
             count = played.get(v.id)
             text = self.describe(v) + (" · " + tr("replays: {n}", n=count) if count else "")

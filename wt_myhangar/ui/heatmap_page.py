@@ -4,7 +4,7 @@ from ..gamedata import BRANCHES, NATIONS
 from ..i18n import N_, options, tr
 from .gi_setup import Adw, Gtk
 from .meta_page import score_bar
-from .widgets import Combo, Page, Rows, action_row, br_text, group, run_async
+from .widgets import Combo, Page, Rows, action_row, br_text, group, run_async, name_widget
 
 # Le jeu de données quotidien ne couvre ni les hélicoptères ni les navires.
 COVERED = {key: BRANCHES[key] for key in ("army", "aviation")}
@@ -139,7 +139,9 @@ class HeatmapPage(Page):
                 level = round((cell[0] - low) / (high - low or 1) * (LEVELS - 1))
                 button = Gtk.Button(label=f"{cell[0]:.0f}", css_classes=["heat", f"heat-{level}"],
                                     hexpand=True)
-                button.set_tooltip_text(f"{tr(NATIONS[nation])} · BR {br}.x · " + tr("vehicles: {n}", n=len(cell[1])))
+                about = f"{tr(NATIONS[nation])} · BR {br}.x · " + tr("vehicles: {n}", n=len(cell[1]))
+                button.set_tooltip_text(about)
+                name_widget(button, about + " · " + tr("score {n}", n=f"{cell[0]:.0f}"))
                 if self.selected == (nation, br):
                     button.add_css_class("chosen")
                 button.connect("clicked", lambda _b, k=(nation, br): self.select(k))

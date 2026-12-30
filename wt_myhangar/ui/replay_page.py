@@ -3,7 +3,7 @@ from .. import replays
 from ..gamedata import MODES
 from ..i18n import N_, tr
 from .gi_setup import Adw, Gtk
-from .widgets import Combo, Page, run_async, select_folder
+from .widgets import Combo, Page, run_async, select_folder, icon_button
 
 
 class ReplayPage(Page):
@@ -16,9 +16,8 @@ class ReplayPage(Page):
         choose.connect("clicked", lambda _b: select_folder(self, self.folder, self.folder_chosen))
         self.scan_button = Gtk.Button(label=tr("Scan"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
         self.scan_button.connect("clicked", lambda _b: self.scan())
-        self.details_button = Gtk.Button(icon_name="help-about-symbolic", valign=Gtk.Align.CENTER,
-                                         css_classes=["flat"], tooltip_text=tr("Why were some files skipped?"),
-                                         visible=False)
+        self.details_button = icon_button("help-about-symbolic", tr("Why were some files skipped?"),
+                                          valign=Gtk.Align.CENTER, css_classes=["flat"], visible=False)
         self.details_button.connect("clicked", lambda _b: self.show_report())
         self.folder_row.add_suffix(self.details_button)
         self.folder_row.add_suffix(choose)

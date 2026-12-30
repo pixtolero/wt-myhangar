@@ -7,6 +7,11 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Keyboard shortcuts: Ctrl+1 to 9 open the tabs in sidebar order, Ctrl+Page Up/Down move to the previous or next one,
+  and Ctrl+? (or the main menu) lists them all.
+- Screen readers: icon buttons, the BR HeatMap cells and the Statistics charts now have a name.
+
 ### Changed
 - French translation: the app now addresses you with "vous" everywhere, and uses "lineup" consistently.
 

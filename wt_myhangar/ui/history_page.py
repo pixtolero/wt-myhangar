@@ -8,7 +8,7 @@ from .gi_setup import Adw, GLib, Gtk
 from .matchmaking_page import BRANCHES, STATUS, coloured, level, percent
 from .replay_page import ReplayPage
 from .predict_page import releases
-from .widgets import BattleTable, Combo, Rows, Tiles, action_row, br_text, fmt
+from .widgets import BattleTable, Combo, Rows, Tiles, action_row, br_text, fmt, icon_button
 
 PAGE_SIZE = 40
 LINEUPS_SHOWN = 10
@@ -145,8 +145,8 @@ class HistoryPage(ReplayPage):
         for key, part in lineups.rows(shown)[:LINEUPS_SHOWN]:
             row = self.summary_row(lineups.label(data, key, named, saved), part)
             row.set_subtitle(row.get_subtitle() + "\n" + lineups.members(data, key))
-            rename = Gtk.Button(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
-                                tooltip_text=tr("Rename this lineup"))
+            rename = icon_button("document-edit-symbolic", tr("Rename this lineup"), valign=Gtk.Align.CENTER,
+                                 css_classes=["flat"])
             rename.connect("clicked", lambda _b, k=key: self.rename(k))
             only = Gtk.Button(label=tr("Show"), valign=Gtk.Align.CENTER)
             only.connect("clicked", lambda _b, k=key: self.lineup.select(k))
