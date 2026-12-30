@@ -72,7 +72,7 @@ def placeholder(branch: str, width: int, height: int):
         svg = (ICONS_DIR / f"myhangar-{name}-symbolic.svg").read_bytes()
         size = round(height * 0.7)
         # Gris moyen translucide : lisible sur fond clair comme sur fond sombre.
-        svg = svg.replace(b'fill="#222222"', b'fill="#808080" fill-opacity="0.45"')
+        svg = svg.replace(b'fill="#222222"', b'fill="#808080" fill-opacity="%s"' % (b"1" if high_contrast() else b"0.45"))
         stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg))
         icon = GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, size, size, True, None)
     except (OSError, GLib.Error):
@@ -268,6 +268,45 @@ def name_widget(widget, label: str):
 def icon_button(icon: str, label: str, kind=Gtk.Button, **properties):
     """Bouton à icône : le libellé sert d'infobulle et de nom pour les lecteurs d'écran."""
     return name_widget(kind(icon_name=icon, tooltip_text=label, **properties), label)
+
+
+def high_contrast() -> bool:
+    return Adw.StyleManager.get_default().get_high_contrast()
+
+
+def rate_bar(value: float, name: str):
+    """Barre horizontale d'un pourcentage, d'une seule couleur."""
+    bar = Gtk.LevelBar(value=max(0.0, min(value / 100, 1.0)), valign=Gtk.Align.CENTER)
+    bar.set_size_request(120, 8)
+    for offset in ("low", "high", "full"):          # ce n'est pas une jauge d'alerte
+        bar.remove_offset_value(offset)
+    return name_widget(bar, name)
+
+
+class LoadingView(Gtk.Box):
+    """Écran d'attente : des lignes fantômes à la place du contenu qui arrive, et le message d'avancement."""
+
+    def __init__(self, title: str):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=24, margin_bottom=24,
+                         margin_start=18, margin_end=18, vexpand=True)
+        self.append(Gtk.Label(label=title, wrap=True, css_classes=["title-2"]))
+        self.message = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        self.append(self.message)
+        self.skeleton = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        name_widget(self.skeleton, title)
+        for index in range(6):
+            line = Gtk.Box(spacing=16, margin_top=12, margin_bottom=12, margin_start=12, margin_end=12)
+            line.append(Gtk.Box(css_classes=["skeleton"], width_request=96, height_request=40))
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER)
+            for width in (220 - 24 * (index % 3), 140 + 18 * (index % 2)):      # longueurs variées
+                texts.append(Gtk.Box(css_classes=["skeleton"], width_request=width, height_request=10,
+                                     halign=Gtk.Align.START))
+            line.append(texts)
+            self.skeleton.append(Gtk.ListBoxRow(child=line, activatable=False))
+        self.append(Adw.Clamp(maximum_size=600, child=self.skeleton))
+
+    def set_description(self, text: str):
+        self.message.set_label(text)
 
 
 def action_row(title, subtitle="", suffix=None, vehicle=None):

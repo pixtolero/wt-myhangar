@@ -33,7 +33,7 @@ from .home_page import HomePage
 from .predict_page import PredictPage, load as load_news, sales_catalogue
 from .squadron_page import SquadronPage
 from . import shortcuts, vehicle_search, welcome
-from .widgets import Combo, action_row, run_async, switch, icon_button, name_widget
+from .widgets import LoadingView, Combo, action_row, run_async, switch, icon_button, name_widget
 
 # Sidebar sections, in display order: (title, pages).
 SECTIONS = [("", ["home"]),
@@ -109,11 +109,13 @@ class Window(Adw.ApplicationWindow):
             self.badges[key] = badge
             self.page_rows[key] = Gtk.ListBoxRow(child=box, name=key)
         self.fill_sidebar()
-        self.loading = Adw.StatusPage(title=tr("Preparing your hangar"), icon_name="folder-download-symbolic")
+        self.loading = LoadingView(tr("Preparing your hangar"))
         self.retry = Gtk.Button(label=tr("Retry"), halign=Gtk.Align.CENTER, css_classes=["pill"], visible=False)
         self.retry.connect("clicked", lambda _b: self.load_data())
-        self.loading.set_child(self.retry)
-        self.stack.add_named(self.loading, "loading")
+        self.loading.append(self.retry)
+        self.stack.add_named(Gtk.ScrolledWindow(child=self.loading, hscrollbar_policy=Gtk.PolicyType.NEVER),
+                             "loading")
+        self.follow_contrast()
 
         side = Adw.ToolbarView()
         side_header = Adw.HeaderBar(title_widget=Adw.WindowTitle(
@@ -293,6 +295,15 @@ class Window(Adw.ApplicationWindow):
             self.search_entry.set_text("")
         else:
             self.search_entry.grab_focus()
+
+    def follow_contrast(self):
+        """Le style système « contraste élevé » ajoute la classe `hc`, que la feuille de style complète."""
+        style = Adw.StyleManager.get_default()
+
+        def apply(*_):
+            (self.add_css_class if style.get_high_contrast() else self.remove_css_class)("hc")
+        style.connect("notify::high-contrast", apply)
+        apply()
 
     def tab_order(self) -> list:
         """Les onglets dans l'ordre de la barre latérale."""
@@ -679,6 +690,7 @@ class Window(Adw.ApplicationWindow):
         current = lambda: ticket == self.data_load_id
         self.spinner.start()
         self.retry.set_visible(False)
+        self.loading.skeleton.set_visible(True)
         self.loading.set_description(tr("Reading game data…"))
 
         def done(data):
@@ -698,6 +710,7 @@ class Window(Adw.ApplicationWindow):
             self.spinner.stop()
             self.loading.set_description(tr("Could not load the game data.") + f"\n{error}")
             self.retry.set_visible(True)
+            self.loading.skeleton.set_visible(False)
             if force:
                 self.toast(tr("Refresh failed"))
 

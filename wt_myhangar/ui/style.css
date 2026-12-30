@@ -28,6 +28,19 @@ progressbar.compact { min-width: 70px; }
 progressbar.compact trough, progressbar.compact progress { min-height: 8px; }
 .news-badge { background: @accent_bg_color; color: @accent_fg_color; border-radius: 99px;
   padding: 0 7px; font-size: small; font-weight: bold; }
+.skeleton { background: alpha(currentColor, 0.12); border-radius: 6px;
+  animation: skeleton 0.9s ease-in-out infinite alternate; }
+@keyframes skeleton { from { opacity: 1; } to { opacity: 0.4; } }
+
+/* Contraste élevé : contours nets, rien d'estompé. */
+.hc .heat, .hc .heat-key { border: 2px solid currentColor; font-weight: bold; }
+.hc .heat { color: white; border-color: @window_fg_color; }
+.hc .heat.faded { opacity: 0.45; }
+.hc .heat.chosen { box-shadow: 0 0 0 4px @window_fg_color; }
+.hc .special { opacity: 1; }
+.hc .skeleton { background: alpha(currentColor, 0.35); }
+.hc levelbar trough, .hc progressbar trough { border: 1px solid currentColor; }
+.hc .on-path { box-shadow: inset 0 0 0 3px @window_fg_color; }
 
 /* === Battle History enrichi === */
 .battle-table { border: 1px solid alpha(currentColor, 0.12); border-radius: 12px; }

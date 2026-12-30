@@ -7,7 +7,7 @@ from ..core import brchanges, modupdates, predict, sales, whatsnew
 from ..i18n import N_, tr
 from .gi_setup import Gtk
 from .predict_page import releases, sales_catalogue
-from .widgets import Page, Rows, action_row, fmt, run_async, name_widget
+from .widgets import Page, Rows, action_row, fmt, run_async, rate_bar
 
 SHOWN = 6                   # nouveautés affichées, le reste est sur la page de la release
 NOTES_URL = "https://github.com/pixtolero/wt-myhangar/releases"
@@ -70,11 +70,7 @@ class HomePage(Page):
         else:
             earned = min(cfg.get("progress", {}).get(goal.id, 0), goal.rp)
             share = earned / goal.rp if goal.rp else 0
-            bar = Gtk.LevelBar(value=share, valign=Gtk.Align.CENTER)
-            bar.set_size_request(120, 8)
-            name_widget(bar, goal.name)
-            for offset in ("low", "high", "full"):          # une seule couleur, ce n'est pas une jauge d'alerte
-                bar.remove_offset_value(offset)
+            bar = rate_bar(100 * share, goal.name)
             row = action_row(goal.name, tr("{earned} / {total} RP earned ({percent} %)", earned=fmt(earned),
                                            total=fmt(goal.rp), percent=f"{100 * share:.0f}"),
                              [bar, self.open_button("grind")], vehicle=goal)

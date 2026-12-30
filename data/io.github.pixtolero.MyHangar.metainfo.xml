@@ -116,6 +116,13 @@
   </screenshots>
 
   <releases>
+    <release version="0.17.0" date="2026-12-30">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.17.0</url>
+      <description>
+        <p>Keyboard shortcuts, screen reader names, loading placeholders, win rate bars, high contrast support and
+        improved French translation.</p>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-29">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.16.0</url>
       <description>

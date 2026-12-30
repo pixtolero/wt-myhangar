@@ -6,7 +6,7 @@ from ..gamedata import MODES, NATIONS
 from ..i18n import N_, options, tr
 from .gi_setup import Gtk
 from .replay_page import ReplayPage
-from .widgets import Combo, Rows, Tiles, action_row, fmt, name_widget
+from .widgets import Combo, Rows, Tiles, action_row, fmt, high_contrast, name_widget, rate_bar
 
 BRANCHES = {"ground": N_("Ground"), "naval": N_("Naval"), "air": N_("Aviation")}
 
@@ -100,7 +100,7 @@ class Chart(Gtk.DrawingArea):
         left, right, top, bottom = self.LEFT, width - self.RIGHT, self.TOP, height - self.BOTTOM
 
         def label(x, y, text, align=0.0):
-            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.65)
+            cr.set_source_rgba(ink.red, ink.green, ink.blue, 1 if high_contrast() else 0.65)
             cr.set_font_size(11)
             cr.move_to(x - cr.text_extents(text).width * align, y)
             cr.show_text(text)
@@ -108,7 +108,7 @@ class Chart(Gtk.DrawingArea):
         cr.set_line_width(1)
         for share in (0, 0.5, 1):
             y = bottom - share * (bottom - top)
-            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.15)
+            cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.55 if high_contrast() else 0.15)
             cr.move_to(left, y)
             cr.line_to(right, y)
             cr.stroke()
@@ -210,6 +210,15 @@ class CareerPage(ReplayPage):
                      description=tr("Moving average over the last {n} battles", n=WINDOW)),
             self.add(tr("K/D over time"), self.kd_chart)]
 
+    def rate_suffix(self, name, part, tone=""):
+        """Barre et pourcentage de victoires ; sans résultat connu, le seul tiret."""
+        label = Gtk.Label(label=percent(part["win_rate"]), width_chars=5, xalign=1,
+                          css_classes=["numeric", "heading", *([tone] if tone else [])])
+        if part["win_rate"] is None:
+            return label
+        return [rate_bar(part["win_rate"], f"{name} · " + tr("win rate {rate}", rate=percent(part["win_rate"]))),
+                label]
+
     def draw_vehicles(self, shown):
         data = self.ctx.data
         rows = []
@@ -217,9 +226,8 @@ class CareerPage(ReplayPage):
             vehicle = data.vehicles[part["id"]]
             tone = ("success" if part["win_rate"] >= 60 else "error" if part["win_rate"] <= 40 else "") \
                 if part["win_rate"] is not None and part["battles"] >= career.MIN_FOR_RANKING else ""
-            rate = Gtk.Label(label=percent(part["win_rate"]), css_classes=["numeric", "heading", *([tone] if tone else [])])
             rows.append(action_row(vehicle.name, line(part) + " · " + tr("losses: {n}", n=part["losses"]),
-                                   rate, vehicle=vehicle))
+                                   self.rate_suffix(vehicle.name, part, tone), vehicle=vehicle))
         self.vehicles.fill(rows, tr("No vehicle matches yet."))
 
     def draw(self):
@@ -246,7 +254,8 @@ class CareerPage(ReplayPage):
                          (tr("kills / deaths"), ratio(total["kd"])),
                          (tr("kills per battle"), f"{total['kills']:.1f}"),
                          (tr("average score"), fmt(total["score"]))])
-        self.nations.fill(action_row(tr(NATIONS.get(nation, nation)), line(part))
+        self.nations.fill(action_row(tr(NATIONS.get(nation, nation)), line(part),
+                                     self.rate_suffix(tr(NATIONS.get(nation, nation)), part))
                           for nation, part in career.by_nation(shown))
         self.draw_vehicles(shown)
         points = career.evolution(shown, WINDOW)

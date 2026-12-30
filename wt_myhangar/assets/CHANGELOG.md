@@ -7,7 +7,12 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-30
+
 ### Added
+- Loading screen with animated placeholder rows while the game data is prepared.
+- Statistics: win rate bars by nation and by vehicle.
+- High contrast: with the system setting on, the BR HeatMap, progress bars, charts and silhouettes get stronger lines.
 - Keyboard shortcuts: Ctrl+1 to 9 open the tabs in sidebar order, Ctrl+Page Up/Down move to the previous or next one,
   and Ctrl+? (or the main menu) lists them all.
 - Screen readers: icon buttons, the BR HeatMap cells and the Statistics charts now have a name.
