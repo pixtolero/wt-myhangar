@@ -7,6 +7,8 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-30
+
 ### Added
 - Preferences: text size (100, 115 or 130 %).
 - "Show more" button under the long lists (My garage, Meta Rating, Farming, Statistics, Matchmaking, Predictions news,

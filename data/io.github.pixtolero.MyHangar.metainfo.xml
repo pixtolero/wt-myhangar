@@ -116,6 +116,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.17.1" date="2026-12-30">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.17.1</url>
+      <description>
+        <p>Text size preference, Show more on long lists and a fix for vehicle names in narrow windows.</p>
+      </description>
+    </release>
     <release version="0.17.0" date="2026-12-30">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.17.0</url>
       <description>
