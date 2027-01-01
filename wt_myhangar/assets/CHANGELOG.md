@@ -7,6 +7,14 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Planner: battle pass calculator for the current season (Steel Fury): level reached, date of each reward, task points
+  needed per day, days you can skip and Golden Eagle cost of the missing levels. Rules from
+  [WT Battle Pass Helper](https://github.com/PablitoEssasito/wt-battlepass-helper), after Gardnem6's tool.
+
+### Fixed
+- Changing the language in the preferences no longer fails once the game data is loaded.
+
 ## [0.17.1] - 2026-12-30
 
 ### Added

@@ -10,7 +10,7 @@ FORMAT = 1
 # Ce qui a été saisi ou construit par l'utilisateur, avec le type attendu. Langue, accent et notifications
 # restent propres à chaque ordinateur.
 SECTIONS = {"owned": list, "lineups": list, "lineup_names": dict, "trackers": list, "grind": dict, "squadron": dict,
-            "roster": dict, "lfg": dict}
+            "roster": dict, "lfg": dict, "battlepass": dict}
 
 LINEUP_DEFAULTS = {"id": "", "name": "", "nation": "germany", "group": "ground", "mode": 1,
                    "top": 5.7, "planes": False, "vehicles": []}
@@ -160,7 +160,18 @@ def _normalize_lfg(value) -> dict:
     return deepcopy(value)
 
 
+def _normalize_battlepass(value) -> dict:
+    if not isinstance(value, dict):
+        _invalid("battlepass")
+    _check(value, "battlepass", {"season": _integer, "level": _integer, "points": _integer, "logins": _integer,
+                                 "special": _integer, "target": _integer,
+                                 "owned": lambda v: v in ("none", "battle", "improved")})
+    return deepcopy(value)
+
+
 def _normalize_section(key: str, value):
+    if key == "battlepass":
+        return _normalize_battlepass(value)
     if key == "owned":
         if not _strings(value):
             _invalid(key)

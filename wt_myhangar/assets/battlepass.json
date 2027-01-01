@@ -1,0 +1,13 @@
+{
+ "season": 25,
+ "name": "Steel Fury",
+ "end": "2027-01-20",
+ "rewards": [
+  {"level": 51, "name": "S-706", "pass": false},
+  {"level": 75, "name": "Jagdpanther G2", "pass": true},
+  {"level": 100, "name": "Loading screen", "pass": false},
+  {"level": 105, "name": "S-706 upgrade", "pass": true},
+  {"level": 125, "name": "Jagdpanther upgrade", "pass": true},
+  {"level": 150, "name": "Steel Fury title", "pass": false}
+ ]
+}

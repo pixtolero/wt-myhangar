@@ -34,6 +34,7 @@ DEFAULTS = {
               "compare": {"a": {"nation": "germany", "branch": "army", "target": ""},
                           "b": {"nation": "usa", "branch": "army", "target": ""}}},      # RP déjà gagnés par véhicule en cours de recherche
     "grind_log": [],         # relevés des RP gagnés par véhicule : {vehicle, date, rp}
+    "battlepass": {},        # calculateur : saison, niveau, points, connexions, pass, objectif
     "trackers": [],          # événements et battle pass suivis
     "squadron": {"weekly": 0, "progress": {}},
     "roster": {},            # derniers choix de l'onglet Roster

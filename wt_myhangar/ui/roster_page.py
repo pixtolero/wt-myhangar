@@ -104,7 +104,11 @@ class RosterPage(Page):
         self.refresh()
 
     def use_planes(self, group=None) -> bool:
-        return (group or self.group.key) != "air" and self.planes.get_active()
+        # Appelée dès la construction quand les données sont déjà là (changement de langue) :
+        # l'interrupteur n'existe pas encore, on lit alors le choix enregistré.
+        planes = getattr(self, "planes", None)
+        wanted = planes.get_active() if planes else self.ctx.state["roster"].get("planes", False)
+        return (group or self.group.key) != "air" and wanted
 
     def kinds(self, group):
         """« Tous types » puis les classes de véhicules de la branche."""

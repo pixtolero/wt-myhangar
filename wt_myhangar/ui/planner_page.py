@@ -5,6 +5,7 @@ from .. import net
 from ..config import ASSETS_DIR, DATA_DIR, PLANNER_URL
 from ..core import planner
 from ..i18n import N_, tr
+from .battlepass_view import add_calculator
 from .gi_setup import Adw, Gtk
 from .widgets import Page, Rows, action_row, fmt, run_async, spin
 
@@ -21,6 +22,7 @@ class PlannerPage(Page):
 
     def __init__(self, ctx):
         super().__init__(ctx)
+        add_calculator(self)
         buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.START, margin_top=6)
         for text, kind in ((tr("Add an event"), "event"), (tr("Add a battle pass"), "pass")):
             button = Gtk.Button(label=text, css_classes=["pill"])
