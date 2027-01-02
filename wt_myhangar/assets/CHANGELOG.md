@@ -7,6 +7,8 @@ All notable changes to My Hangar are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2027-01-02
+
 ### Added
 - Planner: battle pass calculator for the current season (Steel Fury): level reached, date of each reward, task points
   needed per day, days you can skip and Golden Eagle cost of the missing levels. Rules from

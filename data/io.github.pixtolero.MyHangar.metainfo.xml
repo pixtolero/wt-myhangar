@@ -116,6 +116,12 @@
   </screenshots>
 
   <releases>
+    <release version="0.18.0" date="2027-01-02">
+      <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.18.0</url>
+      <description>
+        <p>Battle pass calculator in the Planner and a fix for the crash when changing the language.</p>
+      </description>
+    </release>
     <release version="0.17.1" date="2026-12-30">
       <url type="details">https://github.com/pixtolero/wt-myhangar/releases/tag/v0.17.1</url>
       <description>
